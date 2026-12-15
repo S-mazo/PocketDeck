@@ -16,11 +16,14 @@ import com.example.model.PairedPcCredential
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.security.KeyStoreException
+import javax.crypto.KeyGenerator
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h915dp-xxhdpi")
@@ -32,7 +35,8 @@ class ExampleRobolectricTest {
     @Test
     fun encryptedCredentialStorePersistsWithoutPlaintextLeak() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
-        val store = AndroidKeystoreCredentialStore(ctx)
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val store = AndroidKeystoreCredentialStore(ctx, "test_aes") { key }
         val fp = "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"
         val cred = PairedPcCredential(
             host = "192.168.1.50",
@@ -49,10 +53,18 @@ class ExampleRobolectricTest {
         val allValues = rawPrefs.all.values.joinToString()
         assertFalse(allValues.contains("super_secret_bearer_token_9876543210"))
 
-        val loaded = store.load()
+        val loaded = AndroidKeystoreCredentialStore(ctx, "test_aes") { key }.load()
         assertNotNull(loaded)
         assertEquals(cred.authToken, loaded?.authToken)
         assertEquals(cred.certFingerprintSha256, loaded?.certFingerprintSha256)
+
+        val unavailableStore = AndroidKeystoreCredentialStore(ctx, "test_aes") {
+            throw KeyStoreException("Test provider unavailable")
+        }
+        assertThrows(KeyStoreException::class.java) {
+            unavailableStore.save(cred.copy(authToken = "replacement-token"))
+        }
+        assertEquals(cred, store.load())
 
         store.clear()
         assertEquals(null, store.load())

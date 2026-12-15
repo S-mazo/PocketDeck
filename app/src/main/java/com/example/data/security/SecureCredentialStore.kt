@@ -1,7 +1,6 @@
 package com.example.data.security
 
 import android.content.Context
-import android.net.Uri
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -9,15 +8,14 @@ import com.example.model.PairedPcCredential
 import com.example.model.PairingQrPayload
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import java.io.IOException
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.security.KeyStore
-import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.SecretKeySpec
 
 object NetworkPolicyValidator {
 
@@ -151,10 +149,14 @@ interface CredentialVault {
  * Stores paired PC credentials encrypted at rest using AES-256-GCM backed by AndroidKeyStore.
  * Never writes plaintext bearer tokens to SharedPreferences or external storage.
  */
-class AndroidKeystoreCredentialStore(
+class AndroidKeystoreCredentialStore internal constructor(
     context: Context,
-    private val keyAlias: String = "pocketdeck_pc_credential_aes_v1"
+    private val keyAlias: String,
+    private val testKeyProvider: (() -> SecretKey)?
 ) : CredentialVault {
+
+    constructor(context: Context, keyAlias: String = "pocketdeck_pc_credential_aes_v1") :
+        this(context, keyAlias, null)
 
     private val prefs = context.applicationContext.getSharedPreferences(
         "pocketdeck_secure_vault",
@@ -166,9 +168,6 @@ class AndroidKeystoreCredentialStore(
         .build()
 
     private val credentialAdapter = moshi.adapter(StoredCredentialDto::class.java)
-
-    @Volatile
-    private var jvmFallbackKey: SecretKey? = null
 
     override fun save(credential: PairedPcCredential) {
         val dto = StoredCredentialDto(
@@ -189,10 +188,23 @@ class AndroidKeystoreCredentialStore(
 
         val ivB64 = Base64.encodeToString(iv, Base64.NO_WRAP)
         val dataB64 = Base64.encodeToString(ciphertext, Base64.NO_WRAP)
-        prefs.edit()
-            .putString(KEY_IV, ivB64)
-            .putString(KEY_PAYLOAD, dataB64)
-            .apply()
+        synchronized(prefs) {
+            val previousIv = prefs.getString(KEY_IV, null)
+            val previousPayload = prefs.getString(KEY_PAYLOAD, null)
+            val committed = prefs.edit()
+                .putString(KEY_IV, ivB64)
+                .putString(KEY_PAYLOAD, dataB64)
+                .commit()
+
+            if (!committed) {
+                // SharedPreferences updates its in-memory values even when the disk write fails.
+                prefs.edit()
+                    .putString(KEY_IV, previousIv)
+                    .putString(KEY_PAYLOAD, previousPayload)
+                    .apply()
+                throw IOException("No se pudieron escribir las credenciales cifradas.")
+            }
+        }
     }
 
     override fun load(): PairedPcCredential? {
@@ -219,41 +231,31 @@ class AndroidKeystoreCredentialStore(
     }
 
     override fun clear() {
-        prefs.edit().remove(KEY_IV).remove(KEY_PAYLOAD).apply()
+        synchronized(prefs) {
+            prefs.edit().remove(KEY_IV).remove(KEY_PAYLOAD).apply()
+        }
     }
 
     private fun getOrCreateSecretKey(): SecretKey {
-        val keystoreKey = runCatching {
-            val ks = KeyStore.getInstance(ANDROID_KEYSTORE)
-            ks.load(null)
-            (ks.getKey(keyAlias, null) as? SecretKey) ?: run {
-                val generator = KeyGenerator.getInstance(
-                    KeyProperties.KEY_ALGORITHM_AES,
-                    ANDROID_KEYSTORE
-                )
-                val spec = KeyGenParameterSpec.Builder(
-                    keyAlias,
-                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-                )
-                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                    .setKeySize(256)
-                    .build()
-                generator.init(spec)
-                generator.generateKey()
-            }
-        }.getOrNull()
-
-        if (keystoreKey != null) return keystoreKey
-
-        // Fallback exclusively when AndroidKeyStore is absent (e.g., Robolectric JVM tests)
-        return jvmFallbackKey ?: synchronized(this) {
-            jvmFallbackKey ?: run {
-                val raw = ByteArray(32)
-                SecureRandom().nextBytes(raw)
-                SecretKeySpec(raw, "AES").also { jvmFallbackKey = it }
-            }
+        testKeyProvider?.let { return it() }
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE)
+        keyStore.load(null)
+        val existingKey = keyStore.getKey(keyAlias, null)
+        if (existingKey != null) {
+            return existingKey as SecretKey
         }
+
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        val spec = KeyGenParameterSpec.Builder(
+            keyAlias,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+        generator.init(spec)
+        return generator.generateKey()
     }
 
     private data class StoredCredentialDto(

@@ -23,6 +23,7 @@ import com.example.model.DeckOutputRoute
 import com.example.model.resolveDeckOutputRoute
 import com.example.model.FavoriteOutputSlot
 import com.example.model.PairedPcCredential
+import com.example.model.PairingQrPayload
 import com.example.data.local.toPhoneDeckMetadata
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -33,6 +34,8 @@ import com.example.model.ThemeSettings
 import com.example.model.BackgroundStyle
 import com.example.model.SonarChannel
 import com.example.model.WindowsStateSnapshot
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import com.example.model.WindowsDeckPad
@@ -43,6 +46,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 data class PocketDeckUiState(
@@ -60,14 +64,16 @@ data class PocketDeckUiState(
     val activeProfileId: Long? = null
 )
 
-class PocketDeckViewModel(
+class PocketDeckViewModel internal constructor(
     application: Application,
     private val localRepository: DeckLocalRepository,
     private val themePrefs: ThemePreferencesRepository,
     private val credentialVault: CredentialVault,
     private val transportFactory: (PairedPcCredential) -> WindowsControlTransport = { cred ->
         LanWindowsAgentClient(cred)
-    }
+    },
+    private val pairWithPc: suspend (PairingQrPayload, String) -> Result<PairedPcCredential> =
+        { payload, deviceName -> LanWindowsAgentClient.pairWithPc(payload, deviceName) }
 ) : AndroidViewModel(application) {
 
     constructor(application: Application) : this(
@@ -280,18 +286,27 @@ class PocketDeckViewModel(
         viewModelScope.launch {
             _isPairing.value = true
             val phoneName = "${Build.MANUFACTURER} ${Build.MODEL}".trim().ifBlank { "Android PocketDeck" }
-            val result = LanWindowsAgentClient.pairWithPc(
-                payload = payload,
-                deviceName = phoneName
-            )
-            _isPairing.value = false
+            val result = pairWithPc(payload, phoneName)
             result.onSuccess { credential ->
-                credentialVault.save(credential)
+                try {
+                    withContext(Dispatchers.IO) { credentialVault.save(credential) }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    showError(
+                        "No se pudieron guardar de forma segura las credenciales del PC. " +
+                            "Revoca este dispositivo en Windows antes de volver a intentarlo."
+                    )
+                    return@launch
+                } finally {
+                    _isPairing.value = false
+                }
                 _pairedPc.value = credential
                 themePrefs.setPreviewMode(false)
                 switchToRealTransport(credential)
                 showInfo("Emparejado con ${credential.pcName} por TLS cifrado.")
             }.onFailure { err ->
+                _isPairing.value = false
                 showError(err.message ?: "Error al emparejar con el PC.")
             }
         }

@@ -1,6 +1,7 @@
 package com.example
 
 import android.app.Application
+import android.content.Context
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.DeckButtonEntity
@@ -8,6 +9,7 @@ import com.example.data.local.DeckLocalRepository
 import com.example.data.local.PocketDeckDatabase
 import com.example.data.local.ProfileEntity
 import com.example.data.local.ThemePreferencesRepository
+import com.example.data.security.AndroidKeystoreCredentialStore
 import com.example.data.security.CredentialVault
 import com.example.model.DeckActionType
 import com.example.model.DeckIconKey
@@ -21,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -28,6 +31,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import java.security.KeyStoreException
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -67,6 +71,55 @@ class ProfilesAndDeckTest {
         while (!predicate() && System.currentTimeMillis() < deadline) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(20)
+        }
+    }
+
+    @Test
+    fun keystoreFailureLeavesPairingUnsavedAndShowsAnError() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val fingerprint = "AB".repeat(32)
+        val credential = PairedPcCredential(
+            host = "192.168.1.50",
+            port = 8443,
+            pcName = "TEST-PC",
+            deviceId = "test-device",
+            authToken = "test-token",
+            certFingerprintSha256 = fingerprint,
+            pairedAtMs = 123L
+        )
+        val vault = AndroidKeystoreCredentialStore(app, "test_aes") {
+            throw KeyStoreException("Test provider unavailable")
+        }
+        viewModel = PocketDeckViewModel(
+            application = app,
+            localRepository = repo,
+            themePrefs = ThemePreferencesRepository(app),
+            credentialVault = vault,
+            transportFactory = { error("The real transport must not start after a vault failure") },
+            pairWithPc = { _, _ -> Result.success(credential) }
+        )
+        val collectorScope = CoroutineScope(Dispatchers.Unconfined)
+        collectorScope.launch { viewModel.uiState.collect {} }
+
+        try {
+            viewModel.pairFromQrContent(
+                "pocketdeck://pair?host=192.168.1.50&port=8443&code=ABCD1234&fp=$fingerprint"
+            )
+            drainMainLooperUntil { viewModel.uiState.value.isBannerError }
+
+            val state = viewModel.uiState.value
+            assertTrue(state.isBannerError)
+            assertEquals(
+                "No se pudieron guardar de forma segura las credenciales del PC. " +
+                    "Revoca este dispositivo en Windows antes de volver a intentarlo.",
+                state.statusBannerMessage
+            )
+            assertNull(state.pairedPc)
+            assertTrue(state.isSimulatedMode)
+            assertNull(vault.load())
+            assertTrue(app.getSharedPreferences("pocketdeck_secure_vault", Context.MODE_PRIVATE).all.isEmpty())
+        } finally {
+            collectorScope.cancel()
         }
     }
 
