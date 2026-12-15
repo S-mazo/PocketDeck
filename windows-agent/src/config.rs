@@ -1,0 +1,270 @@
+use crate::auth::{is_private_ipv4, sha256_hex};
+use crate::protocol::AllowlistedAppInfo;
+use anyhow::{Context, Result};
+use rcgen::{CertificateParams, DistinguishedName, DnType, KeyPair, SanType};
+use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use serde::{Deserialize, Serialize};
+use std::net::Ipv4Addr;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AppLaunchEntry {
+    pub id: String,
+    pub name: String,
+    pub executable: String,
+    pub args: Vec<String>,
+    pub icon_hint: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_app_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AgentConfig {
+    #[serde(default)]
+    pub lan_interface: Option<String>,
+    pub port: u16,
+    pub pc_name: String,
+    pub allowlisted_apps: Vec<AppLaunchEntry>,
+    #[serde(default)]
+    pub deck_pads: Vec<crate::deck_pads::DeckPad>,
+    #[serde(default)]
+    pub phone_decks: std::collections::BTreeMap<String, Vec<crate::phone_deck::PhoneDeckButton>>,
+    #[serde(default)]
+    pub phone_edits: std::collections::BTreeMap<String, crate::phone_deck::PhoneDeckEdit>,
+    #[serde(default)]
+    pub editable_phone_decks: std::collections::BTreeSet<String>,
+    #[serde(default)]
+    pub phone_edit_results: std::collections::BTreeMap<String, String>,
+}
+
+impl Default for AgentConfig {
+    fn default() -> Self {
+        let host = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Windows-10-PC".to_string());
+        Self {
+            lan_interface: None,
+            port: 8443,
+            pc_name: host,
+            allowlisted_apps: default_windows_allowlist(),
+            deck_pads: Vec::new(),
+            phone_decks: Default::default(),
+            phone_edits: Default::default(),
+            editable_phone_decks: Default::default(),
+            phone_edit_results: Default::default(),
+        }
+    }
+}
+
+pub fn default_windows_allowlist() -> Vec<AppLaunchEntry> {
+    let local_app_data = std::env::var("LOCALAPPDATA").unwrap_or_default();
+    let app_data = std::env::var("APPDATA").unwrap_or_default();
+    vec![
+        AppLaunchEntry {
+            id: "spotify".into(),
+            name: "Spotify".into(),
+            executable: format!(r"{}\Spotify\Spotify.exe", app_data),
+            args: vec![],
+            icon_hint: "music".into(),
+            start_app_id: None,
+        },
+        AppLaunchEntry {
+            id: "discord".into(),
+            name: "Discord".into(),
+            executable: format!(r"{}\Discord\Update.exe", local_app_data),
+            args: vec!["--processStart".into(), "Discord.exe".into()],
+            icon_hint: "chat".into(),
+            start_app_id: None,
+        },
+        AppLaunchEntry {
+            id: "browser".into(),
+            name: "Microsoft Edge".into(),
+            executable: r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe".into(),
+            args: vec![],
+            icon_hint: "browser".into(),
+            start_app_id: None,
+        },
+        AppLaunchEntry {
+            id: "obs".into(),
+            name: "OBS Studio".into(),
+            executable: r"C:\Program Files\obs-studio\bin\64bit\obs64.exe".into(),
+            args: vec![],
+            icon_hint: "video".into(),
+            start_app_id: None,
+        },
+        AppLaunchEntry {
+            id: "vlc".into(),
+            name: "VLC Media Player".into(),
+            executable: r"C:\Program Files\VideoLAN\VLC\vlc.exe".into(),
+            args: vec![],
+            icon_hint: "play".into(),
+            start_app_id: None,
+        },
+        AppLaunchEntry {
+            id: "terminal".into(),
+            name: "Windows Terminal".into(),
+            executable: "wt.exe".into(),
+            args: vec![],
+            icon_hint: "terminal".into(),
+            start_app_id: None,
+        },
+        AppLaunchEntry {
+            id: "calculator".into(),
+            name: "Calculadora".into(),
+            executable: "calc.exe".into(),
+            args: vec![],
+            icon_hint: "apps".into(),
+            start_app_id: None,
+        },
+    ]
+}
+
+impl AgentConfig {
+    pub fn load_or_create(data_dir: &Path) -> Result<Self> {
+        let cfg_path = data_dir.join("config.json");
+        if cfg_path.exists() {
+            let raw = std::fs::read_to_string(&cfg_path)?;
+            if let Ok(parsed) = serde_json::from_str::<AgentConfig>(&raw) {
+                return Ok(parsed);
+            }
+        }
+        std::fs::create_dir_all(data_dir)?;
+        let default_cfg = Self::default();
+        std::fs::write(&cfg_path, serde_json::to_string_pretty(&default_cfg)?)?;
+        Ok(default_cfg)
+    }
+
+    pub fn allowlisted_info(&self) -> Vec<AllowlistedAppInfo> {
+        self.allowlisted_apps
+            .iter()
+            .map(|a| AllowlistedAppInfo {
+                id: a.id.clone(),
+                name: a.name.clone(),
+                icon_hint: a.icon_hint.clone(),
+            })
+            .collect()
+    }
+
+    pub fn find_allowlisted_app(&self, app_id: &str) -> Option<&AppLaunchEntry> {
+        self.allowlisted_apps.iter().find(|a| a.id == app_id)
+    }
+}
+
+pub fn app_data_dir() -> PathBuf {
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        PathBuf::from(appdata).join("PocketDeck")
+    } else {
+        PathBuf::from(".pocketdeck")
+    }
+}
+
+/// Selects the active private LAN IPv4 interface so the server never binds publicly.
+pub fn detect_private_lan_ipv4() -> Result<Ipv4Addr> {
+    if let Ok(std::net::IpAddr::V4(v4)) = local_ip_address::local_ip() {
+        if is_private_ipv4(v4, false) {
+            return Ok(v4);
+        }
+    }
+    if let Ok(ifaces) = local_ip_address::list_afinet_netifas() {
+        for (_name, ip) in ifaces {
+            if let std::net::IpAddr::V4(v4) = ip {
+                if is_private_ipv4(v4, false) {
+                    return Ok(v4);
+                }
+            }
+        }
+    }
+    anyhow::bail!(
+        "No se detectó ninguna interfaz de red Wi-Fi/LAN privada (192.168.x.x, 10.x.x.x o 172.16-31.x.x)."
+    )
+}
+
+pub struct TlsIdentity {
+    pub server_config: Arc<rustls::ServerConfig>,
+    pub fingerprint_sha256: String,
+}
+
+/// Loads or generates a self-signed TLS certificate scoped strictly to the PC's private LAN IP.
+pub fn load_or_generate_tls_identity(data_dir: &Path, lan_ip: Ipv4Addr) -> Result<TlsIdentity> {
+    std::fs::create_dir_all(data_dir)?;
+    let cert_path = data_dir.join("server_cert.pem");
+    let key_path = data_dir.join("server_key.pem");
+    let ip_marker_path = data_dir.join("server_ip.txt");
+
+    let ip_changed = std::fs::read_to_string(&ip_marker_path)
+        .map(|s| s.trim() != lan_ip.to_string())
+        .unwrap_or(true);
+
+    if !cert_path.exists() || !key_path.exists() || ip_changed {
+        let mut params = CertificateParams::default();
+        let mut dn = DistinguishedName::new();
+        dn.push(DnType::CommonName, "PocketDeck Local Windows Agent");
+        params.distinguished_name = dn;
+        params.subject_alt_names = vec![SanType::IpAddress(std::net::IpAddr::V4(lan_ip))];
+
+        let key_pair = KeyPair::generate()?;
+        let cert = params.self_signed(&key_pair)?;
+        std::fs::write(&cert_path, cert.pem())?;
+        std::fs::write(&key_path, key_pair.serialize_pem())?;
+        std::fs::write(&ip_marker_path, lan_ip.to_string())?;
+    }
+
+    let cert_pem = std::fs::read(&cert_path)?;
+    let key_pem = std::fs::read(&key_path)?;
+
+    let mut cert_reader = std::io::BufReader::new(cert_pem.as_slice());
+    let certs: Vec<CertificateDer<'static>> = rustls_pemfile::certs(&mut cert_reader)
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .context("Certificado PEM inválido")?;
+
+    let leaf = certs
+        .first()
+        .context("No se encontró certificado hoja TLS")?;
+    let fingerprint_sha256 = sha256_hex(leaf.as_ref());
+
+    let mut key_reader = std::io::BufReader::new(key_pem.as_slice());
+    let private_key: PrivateKeyDer<'static> =
+        rustls_pemfile::private_key(&mut key_reader)?.context("Clave privada TLS faltante")?;
+
+    let server_config = rustls::ServerConfig::builder()
+        .with_no_client_auth()
+        .with_single_cert(certs, private_key)?;
+
+    Ok(TlsIdentity {
+        server_config: Arc::new(server_config),
+        fingerprint_sha256,
+    })
+}
+
+impl AgentConfig {
+    /// Resolve an explicitly selected interface by name, without falling back to another NIC.
+    pub fn lan_ipv4(&self) -> Result<Ipv4Addr> {
+        let Some(selected) = self.lan_interface.as_deref() else {
+            return detect_private_lan_ipv4();
+        };
+        let interfaces =
+            local_ip_address::list_afinet_netifas().context("Could not list network interfaces")?;
+        interfaces
+            .into_iter()
+            .find_map(|(name, ip)| match ip {
+                std::net::IpAddr::V4(v4)
+                    if name.eq_ignore_ascii_case(selected) && is_private_ipv4(v4, false) =>
+                {
+                    Some(v4)
+                }
+                _ => None,
+            })
+            .with_context(|| format!("Interface '{selected}' has no private IPv4 address"))
+    }
+}
+
+pub fn save_config(cfg: &AgentConfig) -> Result<()> {
+    let dir = app_data_dir();
+    let tmp = dir.join(format!("config.{}.tmp", uuid::Uuid::new_v4()));
+    std::fs::write(&tmp, serde_json::to_vec_pretty(cfg)?)?;
+    if let Err(err) = std::fs::rename(&tmp, dir.join("config.json")) {
+        let _ = std::fs::remove_file(tmp);
+        return Err(err.into());
+    }
+    Ok(())
+}
+

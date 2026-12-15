@@ -1,0 +1,6 @@
+{
+  "name": "PocketDeck",
+  "description": "Control remoto local tipo Stream Deck para Windows 10 desde Android vía Wi-Fi cifrado, con multimedia, volumen por app, salidas de audio, perfiles y botones personalizables.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

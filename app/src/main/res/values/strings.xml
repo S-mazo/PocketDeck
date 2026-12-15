@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">PocketDeck</string>
+    <string name="nav_deck">Mando</string>
+    <string name="nav_audio">Audio</string>
+    <string name="nav_profiles">Perfiles</string>
+    <string name="nav_customize">Estilo</string>
+    <string name="nav_connection">PC</string>
+
+    <string name="status_connected">Conectado (TLS)</string>
+    <string name="status_reconnecting">Reconectando…</string>
+    <string name="status_disconnected">Desconectado</string>
+    <string name="status_unauthorized">Dispositivo revocado</string>
+    <string name="status_simulated">Vista previa simulada</string>
+
+    <string name="simulated_banner_title">Modo vista previa (datos simulados)</string>
+    <string name="simulated_banner_subtitle">Sin PC Windows conectado. Toca para emparejar tu equipo por QR.</string>
+    <string name="pair_pc_action">Emparejar PC</string>
+    <string name="edit_layout">Editar botones</string>
+    <string name="done_editing">Listo</string>
+    <string name="last_confirmed_prefix">Último estado confirmado:</string>
+
+    <string name="cd_album_art">Carátula de reproducción</string>
+    <string name="cd_play_pause">Reproducir o pausar</string>
+    <string name="cd_previous_track">Canción anterior</string>
+    <string name="cd_next_track">Canción siguiente</string>
+    <string name="cd_toggle_mute">Silenciar o activar audio</string>
+    <string name="cd_volume_down">Bajar volumen</string>
+    <string name="cd_volume_up">Subir volumen</string>
+    <string name="cd_scan_qr">Escanear código QR</string>
+    <string name="cd_add_item">Agregar elemento</string>
+    <string name="cd_edit_item">Editar elemento</string>
+    <string name="cd_delete_item">Eliminar elemento</string>
+    <string name="cd_move_left">Mover antes</string>
+    <string name="cd_move_right">Mover después</string>
+</resources>
