@@ -1,11 +1,20 @@
 # PocketDeck — Stream Deck local de bolsillo para Windows 10 y Android
 
-**PocketDeck** es una solución 100 % local y privada compuesta por dos aplicaciones nativas que se comunican únicamente por tu red Wi‑Fi privada mediante **TLS cifrado** (sin internet, sin cuentas en la nube ni claves de API):
+**PocketDeck** conecta un teléfono Android con un agente de Windows para controlar el audio, la reproducción y accesos configurados en el PC desde una red local. La conexión con el agente usa TLS y emparejamiento mediante QR. No se necesita una cuenta en la nube para esta comunicación.
 
 1. **App Android (`app/`)** — Escrita en **Kotlin + Jetpack Compose + Material 3**, diseñada para uso cómodo con una mano: controles multimedia con carátula y selector de sesiones, volumen maestro y mezclador por aplicación, salidas de audio activas con 2 accesos rápidos favoritos, perfiles configurables («Música», «Noche», «Reunión»), botones personalizables del Deck y temas/fondos propios.
 2. **Agente Windows 10 (`windows-agent/`)** — Escrito en **Rust**, se ejecuta en segundo plano desde la **bandeja del sistema** con consumo mínimo de RAM y CPU en reposo. Controla sesiones multimedia (WinRT GSMTC), volumen maestro y por aplicación (Core Audio COM) y cambio verificado de salida predeterminada (`IPolicyConfig`).
 
-> **Nota sobre la vista previa en AI Studio:** Como el emulador en la nube no puede ejecutar el binario de Windows 10, la app Android inicia por defecto en **Modo vista previa (datos simulados)** claramente identificado en pantalla para que puedas probar toda la interfaz. El código real de Rust está incluido en `/windows-agent/` listo para compilar en tu PC.
+> **Estado del proyecto:** PocketDeck está en preparación para su primera publicación. La vista previa de Android utiliza datos simulados cuando no hay un PC conectado. Las funciones dependen del dispositivo, de la configuración de Windows y de las aplicaciones multimedia instaladas. La revisión de seguridad y algunas pruebas físicas siguen en curso.
+
+> **Seguridad:** empareja únicamente dispositivos de confianza, utiliza una red privada y no expongas el puerto del agente a Internet. El agente puede controlar el PC y ejecutar acciones que configures. Consulta [SECURITY.md](SECURITY.md) para reportar problemas.
+
+| Componente | Código | Compilación documentada |
+|---|---|---|
+| Android | [`app/`](app/) | Gradle / Android Studio |
+| Agente de Windows | [`windows-agent/`](windows-agent/) | Rust / Cargo |
+
+Las capturas y descargas se añadirán cuando se hayan preparado y verificado. Consulta [THIRD_PARTY.md](THIRD_PARTY.md) para los avisos de recursos de terceros y los elementos pendientes de revisión.
 
 ---
 
@@ -62,18 +71,24 @@ El ejecutable final quedará en:
 
 ## 3. Configurar el Firewall de Windows (solo Red Privada)
 
-PocketDeck restringe el tráfico exclusivamente a direcciones LAN privadas (`192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`) en el puerto TCP `8443`.
+Por defecto, el agente escucha en el puerto TCP `8443` sobre una dirección IPv4 privada. Una dirección privada por sí sola no identifica una red de confianza: comprueba la interfaz y utiliza además el firewall de Windows.
 
 ### Paso A: Verifica que tu Wi‑Fi esté marcada como Red Privada
 Ve a **Configuración → Red e Internet → Wi‑Fi → Propiedades de la red** y selecciona **Privada** (no Pública).
 
-### Paso B: Abre el puerto `8443` únicamente en el perfil Privado (PowerShell como Administrador)
+### Paso B: Permite solo el ejecutable del agente en el perfil Privado
+
+Comprueba si ya existe una regla para PocketDeck y evita duplicarla. En PowerShell como administrador, ajusta la ruta si instalaste el agente en otra carpeta:
+
 ```powershell
+$agentPath = Join-Path $env:LOCALAPPDATA "Programs\PocketDeck\pocketdeck-agent.exe"
 New-NetFirewallRule `
   -DisplayName "PocketDeck Local TLS (Red Privada)" `
   -Direction Inbound `
+  -Program $agentPath `
   -Protocol TCP `
   -LocalPort 8443 `
+  -RemoteAddress LocalSubnet `
   -Profile Private `
   -Action Allow
 ```
@@ -98,6 +113,12 @@ New-NetFirewallRule `
 ./gradlew assembleDebug
 ```
 
+En esta copia falta `gradlew.bat`. En PowerShell para Windows, con Java y el SDK de Android configurados, se ha utilizado:
+
+```powershell
+java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain :app:assembleDebug
+```
+
 ---
 
 ## 5. Emparejamiento por código QR y revocación de dispositivos
@@ -109,7 +130,7 @@ New-NetFirewallRule `
 3. En la app Android, entra en la pestaña **PC**, pulsa **«Escanear QR con la cámara»** (o pega el enlace `pocketdeck://pair?...`) y apunta al código en pantalla.
 4. La app Android:
    - Verifica que la IP sea de red privada.
-   - Fija (**certificate pinning**) la huella SHA‑256 exacta del PC para impedir ataques MITM en la red Wi‑Fi.
+   - Fija (**certificate pinning**) la huella SHA‑256 incluida en el QR. Esto ayuda a detectar un certificado distinto después de escanear un QR auténtico; no sustituye la confianza en el QR ni una red confiable.
    - Canjea el código de un solo uso y guarda el token Bearer cifrado con **Android Keystore (AES‑256‑GCM)**.
 
 ### Revocar un celular desde Windows
@@ -184,7 +205,7 @@ cargo test
 Verifican el canje único del QR (rechaza reutilización), rechazo de tokens no emparejados y revocados, filtro de red privada RFC1918, lista blanca de aplicaciones y compatibilidad del protocolo JSON.
 
 ### Pruebas físicas obligatorias en tu PC con Windows 10 y celular Android
-Como este entorno no cuenta con tu hardware de audio real ni una LAN física, ejecuta esta lista de comprobación al instalar ambos componentes:
+Algunas funciones requieren comprobaciones adicionales en cada combinación de Windows, dispositivo Android y hardware de audio:
 1. **Multimedia real:** Abre Spotify y YouTube en Edge; cambia de sesión desde el celular y prueba Pausar, Reanudar, Siguiente y Anterior comprobando título, artista y carátula.
 2. **Audio real y salidas físicas:** Ajusta el volumen y silencio desde el celular y verifica el icono de sonido de Windows; luego cambia volumen con el teclado/mouse en Windows y confirma que el celular lo refleja en ~1 s. Alterna entre tus 2 salidas físicas favoritas (ej. Parlantes ↔ Audífonos) y desconecta los audífonos USB para confirmar que Android reporta el error y conserva la última salida válida.
 3. **Perfiles:** Aplica «Música» y «Noche» y verifica salida + volumen reales.
