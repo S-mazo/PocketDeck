@@ -266,3 +266,8 @@ creando en **Accesos táctiles** y aparecen en Android como **Accesos de Windows
 El PC conserva la última lista recibida de cada teléfono autorizado. Se
 sincronizan solo nombres, etiquetas, tipo y orden de los botones; no se copian
 perfiles, archivos, rutas de ejecutables ni comandos desde el celular.
+
+
+## Licencia
+
+El código de PocketDeck se distribuye bajo [GNU GPL versión 3 únicamente](LICENSE) (`GPL-3.0-only`). Los recursos de terceros conservan sus propias licencias y atribuciones; consulta [THIRD_PARTY.md](THIRD_PARTY.md). La revisión de compatibilidad de las dependencias sigue pendiente.
