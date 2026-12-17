@@ -30,6 +30,7 @@ import com.example.data.local.DeckButtonEntity
 import com.example.data.local.ProfileEntity
 import com.example.model.AllowlistedAppInfo
 import com.example.model.AudioOutputDevice
+import com.example.model.visibleDeckActions
 import com.example.model.DeckActionType
 import com.example.model.SonarRoutingDevice
 import com.example.model.DeckIconKey
@@ -101,9 +102,8 @@ fun DeckButtonEditorDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    DeckActionType.entries.filter {
-                        it != DeckActionType.SWITCH_OUTPUT || initial?.actionType == DeckActionType.SWITCH_OUTPUT.name
-                    }.forEach { action ->
+                    visibleDeckActions(availableSonarOutputs.isNotEmpty(),
+                        initial?.actionType == DeckActionType.SWITCH_OUTPUT.name).forEach { action ->
                         FilterChip(
                             selected = selectedAction == action,
                             onClick = {
@@ -171,9 +171,9 @@ fun DeckButtonEditorDialog(
                     DeckActionType.SWITCH_OUTPUT, DeckActionType.SWITCH_WINDOWS_OUTPUT -> {
                         Text("Salida de audio destino", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            if (selectedAction == DeckActionType.SWITCH_OUTPUT)
+                            if (selectedAction == DeckActionType.SWITCH_OUTPUT && availableSonarOutputs.isNotEmpty())
                                 "Este botón antiguo usa Sonar si el dispositivo coincide."
-                            else "Cambia la salida predeterminada de Windows, no los canales de Sonar.",
+                            else "Cambia la salida predeterminada de Windows.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -194,7 +194,7 @@ fun DeckButtonEditorDialog(
                         }
                     }
 
-                    DeckActionType.SWITCH_SONAR_OUTPUT -> {
+                    DeckActionType.SWITCH_SONAR_OUTPUT -> if (availableSonarOutputs.isNotEmpty()) {
                         Text("Dispositivo de Sonar", style = MaterialTheme.typography.titleSmall)
                         Text(
                             if (availableSonarOutputs.isEmpty())
@@ -269,8 +269,8 @@ fun DeckButtonEditorDialog(
                     )
                 },
                 enabled = when (selectedAction) {
-                    DeckActionType.SWITCH_OUTPUT, DeckActionType.SWITCH_WINDOWS_OUTPUT,
-                    DeckActionType.SWITCH_SONAR_OUTPUT -> !selectedTargetId.isNullOrBlank()
+                    DeckActionType.SWITCH_OUTPUT, DeckActionType.SWITCH_WINDOWS_OUTPUT -> !selectedTargetId.isNullOrBlank()
+                    DeckActionType.SWITCH_SONAR_OUTPUT -> availableSonarOutputs.isNotEmpty() && !selectedTargetId.isNullOrBlank()
                     else -> true
                 },
                 modifier = Modifier.testTag("button_editor_save")

@@ -50,6 +50,7 @@ import com.example.model.AudioOutputDevice
 import com.example.model.ConnectionState
 import com.example.model.FavoriteOutput
 import com.example.model.FavoriteOutputSlot
+import com.example.model.hasSonarRouting
 import com.example.model.resolveFavoriteOutputs
 import com.example.ui.components.outputDeviceIcon
 import com.example.ui.components.SonarRouteCard
@@ -117,7 +118,7 @@ fun AudioControlScreen(
                     }
                 }
             }
-            if (uiState.connectionState == ConnectionState.CONNECTED && win?.sonarRouting != null) {
+            if (uiState.connectionState == ConnectionState.CONNECTED && win.hasSonarRouting() && win?.sonarRouting != null) {
                 item(key = "sonar_hardware_output") {
                     SonarRouteCard(win.sonarRouting, onSonarRoute)
                 }

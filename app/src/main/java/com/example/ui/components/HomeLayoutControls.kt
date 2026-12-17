@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.HomeLayoutRepository
+import com.example.model.visibleHomeBlocks
 import com.example.model.HomeLayouts
 import com.example.model.defaultHomeOrder
 import com.example.model.moveHomeBlock
@@ -65,7 +66,7 @@ internal fun HomeLayoutEntry(activeName: String?, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun HomeLayoutDialog(layouts: HomeLayouts, repository: HomeLayoutRepository, onDismiss: () -> Unit) {
+internal fun HomeLayoutDialog(layouts: HomeLayouts, repository: HomeLayoutRepository, sonarAvailable: Boolean = false, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var selectedId by remember { mutableStateOf(layouts.active?.id) }
     var draft by remember { mutableStateOf(layouts.blocks) }
@@ -120,19 +121,20 @@ internal fun HomeLayoutDialog(layouts: HomeLayouts, repository: HomeLayoutReposi
                         )
                     }
                 }
-                draft.forEachIndexed { index, block ->
+                val visibleBlocks = visibleHomeBlocks(draft, sonarAvailable)
+                visibleBlocks.forEachIndexed { index, block ->
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(start = 4.dp).testTag("home_block_" + block.name),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(block.label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         IconButton(
-                            onClick = { draft = moveHomeBlock(draft, index, index - 1) },
+                            onClick = { draft = moveHomeBlock(draft, draft.indexOf(block), draft.indexOf(visibleBlocks[index - 1])) },
                             enabled = !busy && index > 0
                         ) { Icon(Icons.Rounded.KeyboardArrowUp, "Subir " + block.label) }
                         IconButton(
-                            onClick = { draft = moveHomeBlock(draft, index, index + 1) },
-                            enabled = !busy && index < draft.lastIndex
+                            onClick = { draft = moveHomeBlock(draft, draft.indexOf(block), draft.indexOf(visibleBlocks[index + 1])) },
+                            enabled = !busy && index < visibleBlocks.lastIndex
                         ) { Icon(Icons.Rounded.KeyboardArrowDown, "Bajar " + block.label) }
                     }
                 }

@@ -88,6 +88,8 @@ import com.example.model.ConnectionState
 import com.example.model.PlaybackStatus
 import com.example.model.FavoriteOutput
 import com.example.model.resolveFavoriteOutputs
+import com.example.model.hasSonarChannels
+import com.example.model.hasSonarRouting
 import com.example.model.sonarChannel
 import com.example.model.WindowsDeckPad
 import com.example.ui.components.WindowsPadPanel
@@ -240,15 +242,24 @@ fun DeckHomeScreen(
                         }
             
                         item(key = "deck_grid") {
+                            val visibleButtons = uiState.deckButtons.filterNot {
+                                it.actionType == com.example.model.DeckActionType.SWITCH_SONAR_OUTPUT.name &&
+                                    (uiState.connectionState != ConnectionState.CONNECTED ||
+                                        !win.hasSonarRouting() || win?.sonarRouting?.allowAll != true)
+                            }
                             DeckPadGrid(
-                                buttons = uiState.deckButtons,
+                                buttons = visibleButtons,
                                 columns = uiState.themeSettings.deckColumns,
                                 isEditMode = uiState.isEditMode,
                                 onPadClick = { button ->
                                     if (uiState.isEditMode) editingButton = button
                                     else onExecuteButton(button)
                                 },
-                                onMoveButton = onMoveButton
+                                onMoveButton = { from, to ->
+                                    val originalFrom = uiState.deckButtons.indexOf(visibleButtons[from])
+                                    val originalTo = uiState.deckButtons.indexOf(visibleButtons[to])
+                                    onMoveButton(originalFrom, originalTo)
+                                }
                             )
                         }
                     }
@@ -263,7 +274,7 @@ fun DeckHomeScreen(
                             )
                         }
                     }
-                    HomeBlock.MINI_SONAR -> {
+                    HomeBlock.MINI_SONAR -> if (uiState.connectionState == ConnectionState.CONNECTED && win.hasSonarChannels()) {
                         item(key = "mini_sonar") {
                             MiniSonarMixer(
                                 channels = win?.sonarChannels.orEmpty(),
@@ -301,7 +312,7 @@ fun DeckHomeScreen(
         }
     }
 
-    if (showHomeLayout) HomeLayoutDialog(homeLayouts, layoutRepository) { showHomeLayout = false }
+    if (showHomeLayout) HomeLayoutDialog(homeLayouts, layoutRepository, sonarAvailable = uiState.connectionState == ConnectionState.CONNECTED && win.hasSonarChannels()) { showHomeLayout = false }
 
     if (showCreateDialog) {
         DeckButtonEditorDialog(
@@ -309,7 +320,7 @@ fun DeckHomeScreen(
             availableApps = win?.allowlistedApps.orEmpty(),
             availableProfiles = uiState.profiles,
             availableOutputs = outputs,
-            availableSonarOutputs = win?.sonarRouting?.takeIf { it.allowAll }?.devices.orEmpty(),
+            availableSonarOutputs = win?.sonarRouting?.takeIf { uiState.connectionState == ConnectionState.CONNECTED && win.hasSonarRouting() && it.allowAll }?.devices.orEmpty(),
             onDismiss = { showCreateDialog = false },
             onSave = {
                 onSaveButton(it)
@@ -324,7 +335,7 @@ fun DeckHomeScreen(
             availableApps = win?.allowlistedApps.orEmpty(),
             availableProfiles = uiState.profiles,
             availableOutputs = outputs,
-            availableSonarOutputs = win?.sonarRouting?.takeIf { it.allowAll }?.devices.orEmpty(),
+            availableSonarOutputs = win?.sonarRouting?.takeIf { uiState.connectionState == ConnectionState.CONNECTED && win.hasSonarRouting() && it.allowAll }?.devices.orEmpty(),
             onDismiss = { editingButton = null },
             onSave = {
                 onSaveButton(it)
