@@ -37,7 +37,8 @@ impl AuthStore {
         let devices = if storage_path.exists() {
             let raw = std::fs::read_to_string(&storage_path)
                 .with_context(|| format!("No se pudo leer {}", storage_path.display()))?;
-            let list: Vec<PairedDevice> = serde_json::from_str(&raw).unwrap_or_default();
+            let list: Vec<PairedDevice> = serde_json::from_str(&raw)
+                .with_context(|| format!("Almacén de dispositivos inválido: {}", storage_path.display()))?;
             list.into_iter().map(|d| (d.device_id.clone(), d)).collect()
         } else {
             HashMap::new()
@@ -94,9 +95,6 @@ impl AuthStore {
             anyhow::bail!("Código de emparejamiento inválido.");
         }
 
-        // One-time use: invalidate immediately upon successful match.
-        *pending_guard = None;
-        drop(pending_guard);
 
         let mut token_bytes = [0u8; 32];
         rand::rngs::OsRng.fill_bytes(&mut token_bytes);
@@ -121,10 +119,14 @@ impl AuthStore {
                 .devices
                 .write()
                 .map_err(|_| anyhow::anyhow!("Error al guardar dispositivo"))?;
-            devs.insert(device_id.clone(), device);
-            persist_devices(&self.storage_path, &devs)?;
+            let mut updated = devs.clone();
+            updated.insert(device_id.clone(), device);
+            persist_devices(&self.storage_path, &updated)?;
+            *devs = updated;
         }
 
+        // Consume only after the device has been durably stored.
+        *pending_guard = None;
         Ok((device_id, auth_token))
     }
 
@@ -157,9 +159,11 @@ impl AuthStore {
             .devices
             .write()
             .map_err(|_| anyhow::anyhow!("Error al revocar dispositivo"))?;
-        let removed = devs.remove(device_id).is_some();
+        let mut updated = devs.clone();
+        let removed = updated.remove(device_id).is_some();
         if removed {
-            persist_devices(&self.storage_path, &devs)?;
+            persist_devices(&self.storage_path, &updated)?;
+            *devs = updated;
         }
         Ok(removed)
     }
@@ -187,11 +191,84 @@ pub fn is_private_ipv4(ip: Ipv4Addr, allow_loopback: bool) -> bool {
 }
 
 fn persist_devices(path: &Path, map: &HashMap<String, PairedDevice>) -> Result<()> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
+    use std::io::Write;
+    let parent = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
+    std::fs::create_dir_all(parent)?;
     let list: Vec<&PairedDevice> = map.values().collect();
-    let json = serde_json::to_string_pretty(&list)?;
-    std::fs::write(path, json)?;
-    Ok(())
+    let json = serde_json::to_vec_pretty(&list)?;
+    let temporary = parent.join(format!(".devices-{}.tmp", Uuid::new_v4()));
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&temporary)?;
+    let result = (|| -> Result<()> {
+        file.write_all(&json)?;
+        file.sync_all()?;
+        drop(file);
+        // std::fs::rename replaces an existing destination on Windows.
+        std::fs::rename(&temporary, path)?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    result.with_context(|| format!("No se pudo guardar {}", path.display()))
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct TestDir(PathBuf);
+    impl TestDir {
+        fn new() -> Self {
+            let path = std::env::temp_dir().join(format!("pocketdeck-auth-test-{}", Uuid::new_v4()));
+            std::fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+    }
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn pairing_failure_preserves_code_and_retry_survives_reload() {
+        let dir = TestDir::new();
+        let path = dir.0.join("devices.json");
+        let store = AuthStore::load_or_create(path.clone()).unwrap();
+        let code = store.generate_one_time_pairing_code(300).code;
+        std::fs::create_dir(&path).unwrap();
+        assert!(store.redeem_pairing_code(&code, "Phone").is_err());
+        assert!(store.list_devices().is_empty());
+        std::fs::remove_dir(&path).unwrap();
+        let (id, token) = store.redeem_pairing_code(&code, "Phone").unwrap();
+        assert!(store.redeem_pairing_code(&code, "Phone").is_err());
+        let reloaded = AuthStore::load_or_create(path).unwrap();
+        assert_eq!(reloaded.verify_bearer_token(&token), Some(id));
+    }
+
+    #[test]
+    fn revoke_failure_preserves_authorization_and_success_survives_reload() {
+        let dir = TestDir::new();
+        let path = dir.0.join("devices.json");
+        let backup = dir.0.join("backup.json");
+        let store = AuthStore::load_or_create(path.clone()).unwrap();
+        let code = store.generate_one_time_pairing_code(300).code;
+        let (id, token) = store.redeem_pairing_code(&code, "Phone").unwrap();
+        std::fs::rename(&path, &backup).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        assert!(store.revoke_device(&id).is_err());
+        assert_eq!(store.verify_bearer_token(&token), Some(id.clone()));
+        std::fs::remove_dir(&path).unwrap();
+        std::fs::rename(&backup, &path).unwrap();
+        assert!(store.revoke_device(&id).unwrap());
+        assert!(!store.revoke_device(&id).unwrap());
+        assert!(AuthStore::load_or_create(path).unwrap().verify_bearer_token(&token).is_none());
+    }
+
+    #[test]
+    fn malformed_store_is_rejected() {
+        let dir = TestDir::new();
+        let path = dir.0.join("devices.json");
+        std::fs::write(&path, b"{").unwrap();
+        assert!(AuthStore::load_or_create(path).is_err());
+    }
 }
