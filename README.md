@@ -60,7 +60,7 @@ El ejecutable final quedará en:
 
 ### Instalador para Windows
 
-El instalador permite elegir la carpeta de destino y activar opcionalmente **Iniciar PocketDeck con Windows**. La instalación es por usuario y conserva los datos de `%APPDATA%\PocketDeck` al desinstalar. El menú Inicio incluye **Reparar PocketDeck**, que vuelve a abrir el instalador para restaurar los archivos.
+El instalador permite elegir la carpeta de destino y activar opcionalmente **Iniciar PocketDeck con Windows**. También explica la integración opcional con SteelSeries Sonar e incluye un enlace oficial; no instala Sonar automáticamente. La instalación es por usuario y conserva los datos de `%APPDATA%\PocketDeck` al desinstalar. El menú Inicio incluye **Reparar PocketDeck**, que vuelve a abrir el instalador para restaurar los archivos.
 
 Para compilar el instalador desde el código, construye primero el agente en modo release y ejecuta Inno Setup 7 sobre `windows-agent/installer/PocketDeck.iss`. El archivo resultante se genera en `windows-agent/target/installer/`.
 

@@ -31,6 +31,7 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 [Tasks]
 Name: "autostart"; Description: "Iniciar PocketDeck con Windows"; Flags: unchecked
 Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"; Flags: unchecked
+Name: "sonarinfo"; Description: "Abrir la página oficial de SteelSeries Sonar al finalizar"; Flags: unchecked
 
 [Files]
 Source: "..\target\release\pocketdeck-agent.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -50,11 +51,48 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: 
 
 [Run]
 Filename: "{app}\pocketdeck-agent.exe"; Description: "Abrir PocketDeck"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "https://steelseries.com/gg/sonar"; Flags: shellexec skipifsilent; Tasks: sonarinfo
 
 [UninstallDelete]
 Type: files; Name: "{app}\PocketDeck-Setup.exe"
 
 [Code]
+procedure OpenSonarWebsite(Sender: TObject);
+var
+  ErrorCode: Integer;
+begin
+  ShellExec('open', 'https://steelseries.com/gg/sonar', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
+end;
+
+procedure InitializeWizard;
+var
+  SonarPage: TWizardPage;
+  Description: TNewStaticText;
+  Link: TNewStaticText;
+begin
+  SonarPage := CreateCustomPage(wpSelectDir, 'SteelSeries Sonar (opcional)',
+    'Añade controles de audio por canal a PocketDeck');
+  Description := TNewStaticText.Create(SonarPage);
+  Description.Parent := SonarPage.Surface;
+  Description.Left := 0;
+  Description.Top := 0;
+  Description.Width := SonarPage.SurfaceWidth;
+  Description.Height := ScaleY(94);
+  Description.AutoSize := False;
+  Description.WordWrap := True;
+  Description.Caption := 'Con SteelSeries Sonar activo, PocketDeck puede controlar por separado los canales Gaming, Chat, Media y Aux y, cuando esté disponible, sus salidas físicas.' + #13#10 + #13#10 +
+    'Sonar es opcional y forma parte de SteelSeries GG. Sin Sonar, PocketDeck conserva los controles normales de audio de Windows.';
+  Link := TNewStaticText.Create(SonarPage);
+  Link.Parent := SonarPage.Surface;
+  Link.Left := 0;
+  Link.Top := ScaleY(112);
+  Link.Caption := 'Conocer SteelSeries Sonar en su página oficial';
+  Link.Font.Color := clBlue;
+  Link.Font.Style := [fsUnderline];
+  Link.Cursor := crHand;
+  Link.OnClick := @OpenSonarWebsite;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   InstallerPath: String;

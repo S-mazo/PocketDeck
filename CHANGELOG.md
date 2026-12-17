@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+- Android oculta los controles de Sonar cuando el PC no reporta funciones de Sonar disponibles, sin borrar la configuración guardada.
+
+- El instalador explica la integración opcional con SteelSeries Sonar y permite abrir su página oficial.
+
 - Se añadió un instalador de Windows por usuario con carpeta configurable, inicio automático opcional, reparación y desinstalación.
 
 - Se preparó el proyecto Android y el agente Windows en un repositorio local conjunto.
