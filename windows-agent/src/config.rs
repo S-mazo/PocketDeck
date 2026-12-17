@@ -1,3 +1,6 @@
+#[cfg(windows)]
+#[path = "tls_windows.rs"]
+mod tls_windows;
 use crate::auth::{is_private_ipv4, sha256_hex};
 use crate::protocol::AllowlistedAppInfo;
 use anyhow::{Context, Result};
@@ -185,6 +188,28 @@ pub struct TlsIdentity {
 
 /// Loads or generates a self-signed TLS certificate scoped strictly to the PC's private LAN IP.
 pub fn load_or_generate_tls_identity(data_dir: &Path, lan_ip: Ipv4Addr) -> Result<TlsIdentity> {
+    #[cfg(windows)]
+    let (cert_pem, key_pem) = {
+        let dir = tls_windows::TlsDir::open(data_dir).context("No se pudo proteger el directorio TLS")?;
+        let ip_changed = if dir.exists("server_ip.txt")? {
+            String::from_utf8(dir.read("server_ip.txt")?)?.trim() != lan_ip.to_string()
+        } else { true };
+        if !dir.exists("server_cert.pem")? || !dir.exists("server_key.pem")? || ip_changed {
+            let mut params = CertificateParams::default();
+            let mut dn = DistinguishedName::new();
+            dn.push(DnType::CommonName, "PocketDeck Local Windows Agent");
+            params.distinguished_name = dn;
+            params.subject_alt_names = vec![SanType::IpAddress(std::net::IpAddr::V4(lan_ip))];
+            let key_pair = KeyPair::generate()?;
+            let cert = params.self_signed(&key_pair)?;
+            dir.write("server_key.pem", key_pair.serialize_pem().as_bytes())?;
+            dir.write("server_cert.pem", cert.pem().as_bytes())?;
+            dir.write("server_ip.txt", lan_ip.to_string().as_bytes())?;
+        }
+        (dir.read("server_cert.pem")?, dir.read("server_key.pem")?)
+    };
+    #[cfg(not(windows))]
+    let (cert_pem, key_pem) = {
     std::fs::create_dir_all(data_dir)?;
     let cert_path = data_dir.join("server_cert.pem");
     let key_path = data_dir.join("server_key.pem");
@@ -210,6 +235,10 @@ pub fn load_or_generate_tls_identity(data_dir: &Path, lan_ip: Ipv4Addr) -> Resul
 
     let cert_pem = std::fs::read(&cert_path)?;
     let key_pem = std::fs::read(&key_path)?;
+
+
+    (cert_pem, key_pem)
+    };
 
     let mut cert_reader = std::io::BufReader::new(cert_pem.as_slice());
     let certs: Vec<CertificateDer<'static>> = rustls_pemfile::certs(&mut cert_reader)
@@ -268,3 +297,70 @@ pub fn save_config(cfg: &AgentConfig) -> Result<()> {
     Ok(())
 }
 
+
+
+#[cfg(all(test, windows))]
+mod tls_windows_tests {
+    use super::*;
+    #[test]
+    fn tls_identity_reuses_existing_certificate_and_rejects_hardlinks() -> Result<()> {
+        let dir = std::env::temp_dir().join(format!("pocketdeck-tls-test-{}", uuid::Uuid::new_v4()));
+        let result = (|| -> Result<()> {
+            let ip = Ipv4Addr::new(192, 168, 1, 25);
+            let first = load_or_generate_tls_identity(&dir, ip)?;
+            let cert = std::fs::read(dir.join("server_cert.pem"))?;
+            let key = std::fs::read(dir.join("server_key.pem"))?;
+            let second = load_or_generate_tls_identity(&dir, ip)?;
+            assert_eq!(first.fingerprint_sha256, second.fingerprint_sha256);
+            assert_eq!(cert, std::fs::read(dir.join("server_cert.pem"))?);
+            assert_eq!(key, std::fs::read(dir.join("server_key.pem"))?);
+            let status = std::process::Command::new("powershell.exe")
+                .args(["-NoProfile", "-NonInteractive", "-Command", r#"
+                    $ErrorActionPreference = 'Stop'
+                    $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+                    foreach ($p in @($env:PD_TEST_DIR, (Join-Path $env:PD_TEST_DIR 'server_key.pem'))) {
+                        if ($p -eq $env:PD_TEST_DIR) { $acl = [System.IO.Directory]::GetAccessControl($p) } else { $acl = [System.IO.File]::GetAccessControl($p) }
+                        if (!$acl.AreAccessRulesProtected) { exit 1 }
+                        $rules = $acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])
+                        if ($rules.Count -ne 2) { exit 2 }
+                        foreach ($rule in $rules) {
+                            if ($rule.IdentityReference.Value -notin @($sid, 'S-1-5-18')) { exit 3 }
+                        }
+                    }
+                "#])
+                .env("PD_TEST_DIR", &dir)
+                .status()?;
+            assert!(status.success(), "ACL TLS inesperada");
+            std::fs::hard_link(dir.join("server_key.pem"), dir.join("linked-key.pem"))?;
+            assert!(load_or_generate_tls_identity(&dir, ip).is_err());
+            Ok(())
+        })();
+        let _ = std::fs::remove_dir_all(&dir);
+        result
+    }
+}
+
+
+
+#[cfg(all(test, windows))]
+mod tls_reparse_tests {
+    #[test]
+    fn rejects_directory_junction() -> anyhow::Result<()> {
+        let root = std::env::temp_dir().join(format!("pocketdeck-junction-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&root)?;
+        let target = root.join("target");
+        let junction = root.join("junction");
+        let result = (|| -> anyhow::Result<()> {
+            std::fs::create_dir(&target)?;
+            let status = std::process::Command::new("cmd.exe")
+                .args(["/d", "/c", "mklink", "/J"])
+                .arg(&junction).arg(&target).output()?;
+            anyhow::ensure!(status.status.success(), "No se pudo crear la unión de prueba");
+            assert!(super::tls_windows::TlsDir::open(&junction).is_err());
+            Ok(())
+        })();
+        let _ = std::fs::remove_dir(&junction);
+        let _ = std::fs::remove_dir_all(&root);
+        result
+    }
+}
