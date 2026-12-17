@@ -58,7 +58,15 @@ cargo build --release
 El ejecutable final quedará en:
 `windows-agent\target\release\pocketdeck-agent.exe`
 
+### Instalador para Windows
+
+El instalador permite elegir la carpeta de destino y activar opcionalmente **Iniciar PocketDeck con Windows**. La instalación es por usuario y conserva los datos de `%APPDATA%\PocketDeck` al desinstalar. El menú Inicio incluye **Reparar PocketDeck**, que vuelve a abrir el instalador para restaurar los archivos.
+
+Para compilar el instalador desde el código, construye primero el agente en modo release y ejecuta Inno Setup 7 sobre `windows-agent/installer/PocketDeck.iss`. El archivo resultante se genera en `windows-agent/target/installer/`.
+
 ### Instalación y arranque opcional con Windows
+Si prefieres usar el ejecutable independiente sin instalador, sigue estos pasos:
+
 1. Copia `pocketdeck-agent.exe` a una carpeta fija, por ejemplo:
    `C:\Users\<TU_USUARIO>\AppData\Local\Programs\PocketDeck\pocketdeck-agent.exe`
 2. Ejecútalo con doble clic: aparecerá el **icono de PocketDeck en la bandeja del sistema** (junto al reloj).

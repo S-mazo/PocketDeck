@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Se añadió un instalador de Windows por usuario con carpeta configurable, inicio automático opcional, reparación y desinstalación.
+
 - Se preparó el proyecto Android y el agente Windows en un repositorio local conjunto.
 - Se añadieron límites de conexiones, espera y tamaño de mensajes al servidor local; se admiten solicitudes HTTP fragmentadas.
 - Se reforzó la gestión de revocaciones y conexiones simultáneas de dispositivos.
