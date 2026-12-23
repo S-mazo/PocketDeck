@@ -12,8 +12,13 @@ data class ProfileEntity(
     val colorHex: String,
     val targetOutputId: String?,
     val targetOutputName: String?,
+    val targetOutputType: String = "WINDOWS", // "WINDOWS" (salida predeterminada de Windows) o "SONAR_ALL" (rutear Gaming/Chat/Media/Aux en Sonar)
     val targetVolumePercent: Int,
     val muteMaster: Boolean = false,
+    val sonarGamingVolume: Int? = null,
+    val sonarChatVolume: Int? = null,
+    val sonarMediaVolume: Int? = null,
+    val sonarAuxVolume: Int? = null,
     val mediaAction: String = "NONE", // "NONE", "PLAY", "PAUSE"
     val sortOrder: Int = 0
 )

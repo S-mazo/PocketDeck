@@ -79,6 +79,8 @@ fun ProfilesScreen(
     var editingProfile by remember { mutableStateOf<ProfileEntity?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
     val outputs = uiState.windowsState?.audioOutputs.orEmpty()
+    val sonarOutputs = uiState.windowsState?.sonarRouting?.devices.orEmpty()
+    val sonarAvailable = uiState.windowsState?.sonarRouting?.allowAll == true
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -147,6 +149,9 @@ fun ProfilesScreen(
         ProfileEditorDialog(
             initial = null,
             availableOutputs = outputs,
+            availableSonarOutputs = sonarOutputs,
+            sonarChannels = uiState.windowsState?.sonarChannels.orEmpty(),
+            sonarAvailable = sonarAvailable,
             onDismiss = { showCreateDialog = false },
             onSave = {
                 onSaveProfile(it)
@@ -159,6 +164,9 @@ fun ProfilesScreen(
         ProfileEditorDialog(
             initial = current,
             availableOutputs = outputs,
+            availableSonarOutputs = sonarOutputs,
+            sonarChannels = uiState.windowsState?.sonarChannels.orEmpty(),
+            sonarAvailable = sonarAvailable,
             onDismiss = { editingProfile = null },
             onSave = {
                 onSaveProfile(it)
@@ -249,11 +257,23 @@ private fun ProfileCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 ProfileSpecPill(
-                    text = profile.targetOutputName ?: "Sin cambio de salida",
+                    text = when {
+                        profile.targetOutputName.isNullOrBlank() -> "Sin cambio de salida"
+                        profile.targetOutputType == "SONAR_ALL" -> "Sonar: ${profile.targetOutputName}"
+                        else -> "Windows: ${profile.targetOutputName}"
+                    },
                     modifier = Modifier.weight(1f)
                 )
                 ProfileSpecPill(
-                    text = if (profile.muteMaster) "Silenciado" else "Vol ${profile.targetVolumePercent}%"
+                    text = if (profile.targetOutputType == "SONAR_ALL") {
+                        val parts = listOfNotNull(
+                            profile.sonarGamingVolume?.let { "G${it}" },
+                            profile.sonarChatVolume?.let { "C${it}" },
+                            profile.sonarMediaVolume?.let { "M${it}" },
+                            profile.sonarAuxVolume?.let { "A${it}" }
+                        )
+                        if (parts.isEmpty()) "Sonar: sin cambios" else parts.joinToString(" ")
+                    } else if (profile.muteMaster) "Silenciado" else "Vol ${profile.targetVolumePercent}%"
                 )
             }
 
@@ -306,18 +326,47 @@ private fun ProfileSpecPill(text: String, modifier: Modifier = Modifier) {
 private fun ProfileEditorDialog(
     initial: ProfileEntity?,
     availableOutputs: List<AudioOutputDevice>,
+    availableSonarOutputs: List<com.example.model.SonarRoutingDevice>,
+    sonarChannels: List<com.example.model.SonarChannelState>,
+    sonarAvailable: Boolean,
     onDismiss: () -> Unit,
     onSave: (ProfileEntity) -> Unit,
     onDelete: ((ProfileEntity) -> Unit)? = null
 ) {
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var description by remember { mutableStateOf(initial?.description ?: "") }
-    var selectedOutputId by remember { mutableStateOf(initial?.targetOutputId) }
+    var selectedOutputType by remember {
+        mutableStateOf(
+            if (initial?.targetOutputType == "SONAR_ALL") "SONAR_ALL" else "WINDOWS"
+        )
+    }
+    val outputOptions = if (selectedOutputType == "SONAR_ALL") {
+        availableSonarOutputs.map { it.id to it.name }
+    } else {
+        availableOutputs.filter { it.available }.map { it.id to it.name }
+    }
+    var selectedOutputId by remember {
+        mutableStateOf(
+            initial?.targetOutputId?.takeIf { id -> outputOptions.any { it.first == id } }
+                ?: outputOptions.firstOrNull { it.second == initial?.targetOutputName }?.first
+                ?: initial?.targetOutputId
+        )
+    }
     var selectedOutputName by remember {
-        mutableStateOf(initial?.targetOutputName)
+        mutableStateOf(
+            outputOptions.firstOrNull { it.first == selectedOutputId }?.second
+                ?: initial?.targetOutputName
+        )
     }
     var volume by remember { mutableFloatStateOf((initial?.targetVolumePercent ?: 50).toFloat()) }
     var muteMaster by remember { mutableStateOf(initial?.muteMaster ?: false) }
+    fun sonarDefault(id: String, fallback: Int?): Float {
+        return (fallback ?: sonarChannels.firstOrNull { it.channel.id == id }?.volumePercent ?: 50).toFloat()
+    }
+    var sonarGaming by remember { mutableFloatStateOf(sonarDefault("gaming", initial?.sonarGamingVolume)) }
+    var sonarChat by remember { mutableFloatStateOf(sonarDefault("chat", initial?.sonarChatVolume)) }
+    var sonarMedia by remember { mutableFloatStateOf(sonarDefault("media", initial?.sonarMediaVolume)) }
+    var sonarAux by remember { mutableFloatStateOf(sonarDefault("aux", initial?.sonarAuxVolume)) }
     var mediaAction by remember { mutableStateOf(initial?.mediaAction ?: "NONE") }
     var selectedIcon by remember { mutableStateOf(initial?.iconKey ?: DeckIconKey.MUSIC.name) }
     var showIconPicker by remember { mutableStateOf(false) }
@@ -374,6 +423,54 @@ private fun ProfileEditorDialog(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     FilterChip(
+                        selected = selectedOutputType == "WINDOWS",
+                        onClick = {
+                            selectedOutputType = "WINDOWS"
+                            val opts = availableOutputs.filter { it.available }.map { it.id to it.name }
+                            if (opts.none { it.first == selectedOutputId }) {
+                                selectedOutputId = null
+                                selectedOutputName = null
+                            } else {
+                                selectedOutputName = opts.firstOrNull { it.first == selectedOutputId }?.second
+                            }
+                        },
+                        label = { Text("Windows (predeterminada)") }
+                    )
+                    FilterChip(
+                        selected = selectedOutputType == "SONAR_ALL",
+                        onClick = {
+                            selectedOutputType = "SONAR_ALL"
+                            val opts = availableSonarOutputs.map { it.id to it.name }
+                            if (opts.none { it.first == selectedOutputId }) {
+                                selectedOutputId = null
+                                selectedOutputName = null
+                            } else {
+                                selectedOutputName = opts.firstOrNull { it.first == selectedOutputId }?.second
+                            }
+                        },
+                        label = { Text("Sonar (Gaming/Chat/Media/Aux)") }
+                    )
+                }
+                Text(
+                    if (selectedOutputType == "SONAR_ALL")
+                        "Rutea los canales de Sonar al dispositivo elegido (como el botón 'Audífonos/Bafles' de Sonar), sin cambiar la salida predeterminada de Windows."
+                    else
+                        "Cambia la salida predeterminada de Windows (lo que usan apps sin salida fija).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (selectedOutputType == "SONAR_ALL" && !sonarAvailable) {
+                    Text(
+                        "Sonar no está disponible ahora (abre SteelSeries GG en modo clásico). Puedes guardar el perfil igual.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
                         selected = selectedOutputId == null,
                         onClick = {
                             selectedOutputId = null
@@ -381,32 +478,50 @@ private fun ProfileEditorDialog(
                         },
                         label = { Text("Mantener actual") }
                     )
-                    availableOutputs.forEach { out ->
+                    outputOptions.forEach { (id, outName) ->
                         FilterChip(
-                            selected = selectedOutputId == out.id,
+                            selected = selectedOutputId == id,
                             onClick = {
-                                selectedOutputId = out.id
-                                selectedOutputName = out.name
+                                selectedOutputId = id
+                                selectedOutputName = outName
                             },
-                            label = { Text(out.name.take(22)) }
+                            label = { Text(outName.take(28)) }
                         )
                     }
                 }
 
-                Text("Volumen maestro: ${volume.toInt()}%", style = MaterialTheme.typography.titleSmall)
-                Slider(
-                    value = volume,
-                    onValueChange = { volume = it },
-                    valueRange = 0f..100f
-                )
+                if (selectedOutputType == "SONAR_ALL") {
+                    Text("Volumen Sonar (Gaming / Chat / Media / Aux)", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Ajusta canales de Sonar (no el volumen maestro de Windows).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    @Composable
+                    fun SonarSlider(label: String, value: Float, onChange: (Float) -> Unit) {
+                        Text(label + ": " + value.toInt().toString() + "%", style = MaterialTheme.typography.bodyMedium)
+                        Slider(value = value, onValueChange = onChange, valueRange = 0f..100f)
+                    }
+                    SonarSlider("Gaming", sonarGaming) { sonarGaming = it }
+                    SonarSlider("Chat", sonarChat) { sonarChat = it }
+                    SonarSlider("Media", sonarMedia) { sonarMedia = it }
+                    SonarSlider("Aux", sonarAux) { sonarAux = it }
+                } else {
+                    Text("Volumen maestro (Windows): " + volume.toInt().toString() + "%", style = MaterialTheme.typography.titleSmall)
+                    Slider(
+                        value = volume,
+                        onValueChange = { volume = it },
+                        valueRange = 0f..100f
+                    )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Silenciar audio general", style = MaterialTheme.typography.bodyMedium)
-                    Switch(checked = muteMaster, onCheckedChange = { muteMaster = it })
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Silenciar audio general", style = MaterialTheme.typography.bodyMedium)
+                        Switch(checked = muteMaster, onCheckedChange = { muteMaster = it })
+                    }
                 }
 
                 Text("Acción multimedia", style = MaterialTheme.typography.titleSmall)
@@ -446,8 +561,13 @@ private fun ProfileEditorDialog(
                             colorHex = selectedColor,
                             targetOutputId = selectedOutputId,
                             targetOutputName = selectedOutputName,
+                            targetOutputType = selectedOutputType,
                             targetVolumePercent = volume.toInt(),
                             muteMaster = muteMaster,
+                            sonarGamingVolume = if (selectedOutputType == "SONAR_ALL") sonarGaming.toInt() else initial?.sonarGamingVolume,
+                            sonarChatVolume = if (selectedOutputType == "SONAR_ALL") sonarChat.toInt() else initial?.sonarChatVolume,
+                            sonarMediaVolume = if (selectedOutputType == "SONAR_ALL") sonarMedia.toInt() else initial?.sonarMediaVolume,
+                            sonarAuxVolume = if (selectedOutputType == "SONAR_ALL") sonarAux.toInt() else initial?.sonarAuxVolume,
                             mediaAction = mediaAction,
                             sortOrder = initial?.sortOrder ?: 0
                         )
@@ -475,3 +595,6 @@ private fun ProfileEditorDialog(
         )
     }
 }
+
+
+

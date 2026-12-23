@@ -480,38 +480,104 @@ class PocketDeckViewModel internal constructor(
             val errors = mutableListOf<String>()
 
             if (!profile.targetOutputId.isNullOrBlank()) {
-                val outAck = activeTransport.sendCommand(
-                    CommandRequest(
-                        requestId = UUID.randomUUID().toString(),
-                        action = "audio_switch_output",
-                        outputId = profile.targetOutputId
+                val windowsState = _windowsState.value
+                if (profile.targetOutputType == "SONAR_ALL") {
+                    val sonarDevices = windowsState?.sonarRouting?.devices.orEmpty()
+                    val resolved = sonarDevices.firstOrNull { it.id == profile.targetOutputId }
+                        ?: profile.targetOutputName?.let { savedName ->
+                            sonarDevices.firstOrNull { it.name == savedName }
+                        }
+                    val outputId = resolved?.id ?: profile.targetOutputId
+                    val outputName = resolved?.name ?: profile.targetOutputName ?: profile.targetOutputId
+                    val sonarError = setSonarRoute("all", outputId)
+                    if (sonarError != null) {
+                        errors.add(sonarError)
+                    } else if (resolved != null &&
+                        (resolved.id != profile.targetOutputId || resolved.name != profile.targetOutputName)
+                    ) {
+                        localRepository.saveProfile(
+                            profile.copy(
+                                targetOutputId = resolved.id,
+                                targetOutputName = resolved.name,
+                                targetOutputType = "SONAR_ALL"
+                            )
+                        )
+                    }
+                } else {
+                    val outputs = windowsState?.audioOutputs.orEmpty()
+                    val resolvedOutput = outputs.firstOrNull { it.id == profile.targetOutputId }
+                        ?: profile.targetOutputName?.let { savedName ->
+                            outputs.firstOrNull { it.name == savedName }
+                        }
+                    val outputId = resolvedOutput?.id ?: profile.targetOutputId
+                    val outputName = resolvedOutput?.name ?: profile.targetOutputName ?: profile.targetOutputId
+
+                    val outAck = activeTransport.sendCommand(
+                        CommandRequest(
+                            requestId = UUID.randomUUID().toString(),
+                            action = "audio_switch_output",
+                            outputId = outputId
+                        )
                     )
-                )
-                if (!outAck.ok) {
-                    errors.add(outAck.message ?: "No se pudo activar la salida '${profile.targetOutputName}'.")
+                    if (!outAck.ok) {
+                        errors.add(outAck.message ?: "No se pudo activar la salida '$outputName'.")
+                    } else if (resolvedOutput != null &&
+                        (resolvedOutput.id != profile.targetOutputId || resolvedOutput.name != profile.targetOutputName)
+                    ) {
+                        localRepository.saveProfile(
+                            profile.copy(
+                                targetOutputId = resolvedOutput.id,
+                                targetOutputName = resolvedOutput.name,
+                                targetOutputType = "WINDOWS"
+                            )
+                        )
+                    }
                 }
             }
 
-            val volAck = activeTransport.sendCommand(
-                CommandRequest(
-                    requestId = UUID.randomUUID().toString(),
-                    action = "volume_set_master",
-                    volumePercent = profile.targetVolumePercent.coerceIn(0, 100),
-                    muted = profile.muteMaster
+            if (profile.targetOutputType == "SONAR_ALL") {
+                val sonarVolumes = listOf(
+                    "gaming" to profile.sonarGamingVolume,
+                    "chat" to profile.sonarChatVolume,
+                    "media" to profile.sonarMediaVolume,
+                    "aux" to profile.sonarAuxVolume
                 )
-            )
-            if (!volAck.ok) {
-                errors.add(volAck.message ?: "Error al ajustar volumen.")
-            }
-
-            if (profile.muteMaster) {
-                activeTransport.sendCommand(
+                for ((channelId, volume) in sonarVolumes) {
+                    if (volume == null) continue
+                    val ack = activeTransport.sendCommand(
+                        CommandRequest(
+                            requestId = UUID.randomUUID().toString(),
+                            action = "sonar_set_channel",
+                            appId = channelId,
+                            volumePercent = volume.coerceIn(0, 100)
+                        )
+                    )
+                    if (!ack.ok) {
+                        errors.add(ack.message ?: "No se pudo ajustar Sonar ${channelId}.")
+                    }
+                }
+            } else {
+                val volAck = activeTransport.sendCommand(
                     CommandRequest(
                         requestId = UUID.randomUUID().toString(),
-                        action = "volume_toggle_mute",
-                        muted = true
+                        action = "volume_set_master",
+                        volumePercent = profile.targetVolumePercent.coerceIn(0, 100),
+                        muted = profile.muteMaster
                     )
                 )
+                if (!volAck.ok) {
+                    errors.add(volAck.message ?: "Error al ajustar volumen.")
+                }
+
+                if (profile.muteMaster) {
+                    activeTransport.sendCommand(
+                        CommandRequest(
+                            requestId = UUID.randomUUID().toString(),
+                            action = "volume_toggle_mute",
+                            muted = true
+                        )
+                    )
+                }
             }
 
             when (profile.mediaAction) {

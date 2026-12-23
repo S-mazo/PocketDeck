@@ -163,23 +163,17 @@ class AndroidKeystoreCredentialStore internal constructor(
         Context.MODE_PRIVATE
     )
 
-    private val moshi: Moshi = Moshi.Builder()
-        .addLast(KotlinJsonAdapterFactory())
-        .build()
-
-    private val credentialAdapter = moshi.adapter(StoredCredentialDto::class.java)
-
     override fun save(credential: PairedPcCredential) {
-        val dto = StoredCredentialDto(
-            host = credential.host,
-            port = credential.port,
-            pcName = credential.pcName,
-            deviceId = credential.deviceId,
-            authToken = credential.authToken,
-            certFingerprintSha256 = credential.certFingerprintSha256,
-            pairedAtMs = credential.pairedAtMs
-        )
-        val plainBytes = credentialAdapter.toJson(dto).toByteArray(Charsets.UTF_8)
+        val plainBytes = org.json.JSONObject()
+            .put("host", credential.host)
+            .put("port", credential.port)
+            .put("pcName", credential.pcName)
+            .put("deviceId", credential.deviceId)
+            .put("authToken", credential.authToken)
+            .put("certFingerprintSha256", credential.certFingerprintSha256)
+            .put("pairedAtMs", credential.pairedAtMs)
+            .toString()
+            .toByteArray(Charsets.UTF_8)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         val key = getOrCreateSecretKey()
         cipher.init(Cipher.ENCRYPT_MODE, key)
@@ -217,15 +211,15 @@ class AndroidKeystoreCredentialStore internal constructor(
             val spec = GCMParameterSpec(128, iv)
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), spec)
             val plainJson = String(cipher.doFinal(ciphertext), Charsets.UTF_8)
-            val dto = credentialAdapter.fromJson(plainJson) ?: return null
+            val json = org.json.JSONObject(plainJson)
             PairedPcCredential(
-                host = dto.host,
-                port = dto.port,
-                pcName = dto.pcName,
-                deviceId = dto.deviceId,
-                authToken = dto.authToken,
-                certFingerprintSha256 = dto.certFingerprintSha256,
-                pairedAtMs = dto.pairedAtMs
+                host = json.getString("host"),
+                port = json.getInt("port"),
+                pcName = json.getString("pcName"),
+                deviceId = json.getString("deviceId"),
+                authToken = json.getString("authToken"),
+                certFingerprintSha256 = json.getString("certFingerprintSha256"),
+                pairedAtMs = json.getLong("pairedAtMs")
             )
         }.getOrNull()
     }
@@ -257,16 +251,6 @@ class AndroidKeystoreCredentialStore internal constructor(
         generator.init(spec)
         return generator.generateKey()
     }
-
-    private data class StoredCredentialDto(
-        val host: String,
-        val port: Int,
-        val pcName: String,
-        val deviceId: String,
-        val authToken: String,
-        val certFingerprintSha256: String,
-        val pairedAtMs: Long
-    )
 
     companion object {
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"

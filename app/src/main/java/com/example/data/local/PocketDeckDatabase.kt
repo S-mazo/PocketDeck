@@ -4,12 +4,14 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.model.DeckActionType
 import com.example.model.DeckIconKey
 
 @Database(
     entities = [ProfileEntity::class, DeckButtonEntity::class],
-    version = 1,
+    version = 3,
     exportSchema = false
 )
 abstract class PocketDeckDatabase : RoomDatabase() {
@@ -20,13 +22,29 @@ abstract class PocketDeckDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: PocketDeckDatabase? = null
 
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE deck_profiles ADD COLUMN targetOutputType TEXT NOT NULL DEFAULT 'WINDOWS'")
+            }
+        }
+
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE deck_profiles ADD COLUMN sonarGamingVolume INTEGER")
+                db.execSQL("ALTER TABLE deck_profiles ADD COLUMN sonarChatVolume INTEGER")
+                db.execSQL("ALTER TABLE deck_profiles ADD COLUMN sonarMediaVolume INTEGER")
+                db.execSQL("ALTER TABLE deck_profiles ADD COLUMN sonarAuxVolume INTEGER")
+            }
+        }
+
         fun getInstance(context: Context): PocketDeckDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     PocketDeckDatabase::class.java,
                     "pocketdeck_local.db"
-                ).fallbackToDestructiveMigration(dropAllTables = true)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }
             }
@@ -47,6 +65,7 @@ class DeckLocalRepository(
 ) {
     val profiles = profileDao.observeProfiles()
     val buttons = buttonDao.observeButtons()
+
     suspend fun currentButtons() = buttonDao.currentButtons()
     suspend fun applyPhoneDeckEdit(edit: com.example.model.PhoneDeckEdit) = buttonDao.applyPhoneDeckEdit(edit)
 
@@ -101,6 +120,7 @@ class DeckLocalRepository(
                 colorHex = "#22D3EE",
                 targetOutputId = "out_speakers_realtek",
                 targetOutputName = "Parlantes (Realtek Audio)",
+                targetOutputType = "WINDOWS",
                 targetVolumePercent = 65,
                 muteMaster = false,
                 mediaAction = "PLAY",
@@ -113,6 +133,7 @@ class DeckLocalRepository(
                 colorHex = "#A78BFA",
                 targetOutputId = "out_headphones_usb",
                 targetOutputName = "Audífonos USB Studio",
+                targetOutputType = "WINDOWS",
                 targetVolumePercent = 22,
                 muteMaster = false,
                 mediaAction = "NONE",
@@ -125,6 +146,7 @@ class DeckLocalRepository(
                 colorHex = "#F59E0B",
                 targetOutputId = "out_headphones_usb",
                 targetOutputName = "Audífonos USB Studio",
+                targetOutputType = "WINDOWS",
                 targetVolumePercent = 48,
                 muteMaster = false,
                 mediaAction = "PAUSE",
