@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 1.8.4 — 2026-12-22
+
+- Android: los perfiles de audio permiten elegir entre la salida general de Windows o la salida de Sonar para todos los canales (Gaming, Chat, Media y Aux), con volúmenes independientes por canal.
+- Android: al aplicar un perfil se resuelve la salida por nombre si el identificador guardado ya no existe y se actualiza el perfil; el editor preselecciona la salida correcta.
+- Android: arranque en frío más rápido al reemplazar Moshi/reflexión por `org.json` en el almacén seguro de credenciales, manteniendo el formato guardado.
+- Android: 45 pruebas unitarias aprobadas; combinación Android 1.8.4 + agente Windows 1.7.0 probada en un teléfono físico.
+
 ## Sin publicar
 
 - Android oculta los controles de Sonar cuando el PC no reporta funciones de Sonar disponibles, sin borrar la configuración guardada.
