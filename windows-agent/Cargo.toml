@@ -1,6 +1,6 @@
 [package]
 name = "pocketdeck-windows-agent"
-version = "1.7.0"
+version = "1.7.1"
 edition = "2021"
 description = "Agente local ligero en bandeja del sistema para controlar Windows 10 desde PocketDeck Android vía Wi-Fi cifrado (TLS)."
 license = "GPL-3.0-only"

@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 1.7.1 (agente Windows) — 2026-12-26
+
+- Windows: errores fatales al iniciar (p. ej. interfaz LAN ausente) ahora se registran en `%APPDATA%\PocketDeck\agent.log` y se muestran en un diálogo nativo (`MessageBoxW`) en lugar de cerrarse en silencio.
+- Windows: la autodetección de interfaz (`"lan_interface": null`) ahora descarta o baja de prioridad adaptadores virtuales, VPN y host-only (como `vEthernet`, `VMware`, `Tailscale`, `Radmin`, `192.168.56.x`) y prefiere la red física Wi-Fi/LAN.
+- Windows: cuando la interfaz configurada en `config.json` no existe o no tiene IPv4 privada, el mensaje de error lista las interfaces privadas disponibles e indica cómo corregir `"lan_interface"` (sin hacer fallback silencioso a otra red).
+- Windows: 37 pruebas aprobadas (incluidas 2 pruebas nuevas de selección de interfaz LAN) y 3 omitidas por requisitos externos.
+
 ## 1.8.4 — 2026-12-22
 
 - Android: los perfiles de audio permiten elegir entre la salida general de Windows o la salida de Sonar para todos los canales (Gaming, Chat, Media y Aux), con volúmenes independientes por canal.

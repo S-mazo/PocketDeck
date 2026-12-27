@@ -160,20 +160,102 @@ pub fn app_data_dir() -> PathBuf {
     }
 }
 
+fn is_likely_virtual_interface(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    const VIRTUAL_MARKERS: &[&str] = &[
+        "vethernet",
+        "vmware",
+        "virtualbox",
+        "vbox",
+        "host-only",
+        "hyper-v",
+        "wsl",
+        "docker",
+        "tailscale",
+        "radmin",
+        "hamachi",
+        "zerotier",
+        "wireguard",
+        "nordlynx",
+        "proton",
+        "bluetooth",
+        "loopback",
+        "teredo",
+        "isatap",
+        "gameloop",
+        "npcap",
+        "conexión de área local*",
+        "local area connection*",
+    ];
+    VIRTUAL_MARKERS.iter().any(|m| lower.contains(m))
+}
+
+fn is_virtualbox_host_only_subnet(ip: Ipv4Addr) -> bool {
+    let o = ip.octets();
+    o[0] == 192 && o[1] == 168 && o[2] == 56
+}
+
+fn is_wifi_interface(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower.contains("wi-fi") || lower.contains("wifi") || lower.contains("wlan") || lower.contains("wireless")
+}
+
+/// Selects the best private LAN IPv4 interface from a list of `(name, ip)` pairs,
+/// deprioritizing virtual/VPN/host-only adapters so auto-detection picks the real LAN/Wi-Fi.
+pub fn select_best_private_lan_ipv4(
+    interfaces: &[(String, std::net::IpAddr)],
+    default_ip: Option<std::net::IpAddr>,
+) -> Option<Ipv4Addr> {
+    let default_v4 = match default_ip {
+        Some(std::net::IpAddr::V4(v4)) if is_private_ipv4(v4, false) => Some(v4),
+        _ => None,
+    };
+
+    interfaces
+        .iter()
+        .filter_map(|(name, ip)| {
+            let std::net::IpAddr::V4(v4) = *ip else {
+                return None;
+            };
+            if !is_private_ipv4(v4, false) {
+                return None;
+            }
+            let virtual_iface = is_likely_virtual_interface(name);
+            let vbox_subnet = is_virtualbox_host_only_subnet(v4);
+            let is_default = default_v4 == Some(v4);
+            let mut score: i32 = 0;
+            if !virtual_iface {
+                score += 100;
+            }
+            if !vbox_subnet {
+                score += 50;
+            }
+            if is_default {
+                score += 25;
+            }
+            if is_wifi_interface(name) {
+                score += 15;
+            }
+            if v4.octets()[0] == 192 && v4.octets()[1] == 168 && !vbox_subnet {
+                score += 10;
+            }
+            Some((score, v4))
+        })
+        .max_by_key(|(score, _)| *score)
+        .map(|(_, v4)| v4)
+}
+
 /// Selects the active private LAN IPv4 interface so the server never binds publicly.
 pub fn detect_private_lan_ipv4() -> Result<Ipv4Addr> {
-    if let Ok(std::net::IpAddr::V4(v4)) = local_ip_address::local_ip() {
-        if is_private_ipv4(v4, false) {
-            return Ok(v4);
+    let default_ip = local_ip_address::local_ip().ok();
+    if let Ok(ifaces) = local_ip_address::list_afinet_netifas() {
+        if let Some(best) = select_best_private_lan_ipv4(&ifaces, default_ip) {
+            return Ok(best);
         }
     }
-    if let Ok(ifaces) = local_ip_address::list_afinet_netifas() {
-        for (_name, ip) in ifaces {
-            if let std::net::IpAddr::V4(v4) = ip {
-                if is_private_ipv4(v4, false) {
-                    return Ok(v4);
-                }
-            }
+    if let Some(std::net::IpAddr::V4(v4)) = default_ip {
+        if is_private_ipv4(v4, false) {
+            return Ok(v4);
         }
     }
     anyhow::bail!(
@@ -272,17 +354,33 @@ impl AgentConfig {
         };
         let interfaces =
             local_ip_address::list_afinet_netifas().context("Could not list network interfaces")?;
-        interfaces
+        if let Some(ip) = interfaces.iter().find_map(|(name, ip)| match ip {
+            std::net::IpAddr::V4(v4)
+                if name.eq_ignore_ascii_case(selected) && is_private_ipv4(*v4, false) =>
+            {
+                Some(*v4)
+            }
+            _ => None,
+        }) {
+            return Ok(ip);
+        }
+        let available: Vec<String> = interfaces
             .into_iter()
-            .find_map(|(name, ip)| match ip {
-                std::net::IpAddr::V4(v4)
-                    if name.eq_ignore_ascii_case(selected) && is_private_ipv4(v4, false) =>
-                {
-                    Some(v4)
+            .filter_map(|(name, ip)| match ip {
+                std::net::IpAddr::V4(v4) if is_private_ipv4(v4, false) => {
+                    Some(format!("{name} ({v4})"))
                 }
                 _ => None,
             })
-            .with_context(|| format!("Interface '{selected}' has no private IPv4 address"))
+            .collect();
+        let avail_text = if available.is_empty() {
+            "ninguna".to_string()
+        } else {
+            available.join(", ")
+        };
+        anyhow::bail!(
+            "No se encontró la interfaz '{selected}' con IPv4 privada.\nInterfaces disponibles: {avail_text}.\nEdita %APPDATA%\\PocketDeck\\config.json y cambia \"lan_interface\" al nombre correcto o a null para autodetección."
+        )
     }
 }
 
@@ -295,6 +393,36 @@ pub fn save_config(cfg: &AgentConfig) -> Result<()> {
         return Err(err.into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::IpAddr;
+
+    #[test]
+    fn prefers_wifi_over_virtual_and_host_only_adapters() {
+        let interfaces = vec![
+            ("vEthernet (GameLoop vSwitc)".to_string(), IpAddr::V4(Ipv4Addr::new(172, 21, 160, 1))),
+            ("Ethernet 2".to_string(), IpAddr::V4(Ipv4Addr::new(192, 168, 56, 1))),
+            ("Tailscale".to_string(), IpAddr::V4(Ipv4Addr::new(100, 95, 7, 36))),
+            ("Wi-Fi".to_string(), IpAddr::V4(Ipv4Addr::new(192, 168, 1, 60))),
+        ];
+        let picked = select_best_private_lan_ipv4(
+            &interfaces,
+            Some(IpAddr::V4(Ipv4Addr::new(192, 168, 56, 1))),
+        );
+        assert_eq!(picked, Some(Ipv4Addr::new(192, 168, 1, 60)));
+    }
+
+    #[test]
+    fn falls_back_to_virtual_adapter_only_if_no_physical_exists() {
+        let interfaces = vec![
+            ("vEthernet (Default Switch)".to_string(), IpAddr::V4(Ipv4Addr::new(172, 21, 160, 1))),
+        ];
+        let picked = select_best_private_lan_ipv4(&interfaces, None);
+        assert_eq!(picked, Some(Ipv4Addr::new(172, 21, 160, 1)));
+    }
 }
 
 

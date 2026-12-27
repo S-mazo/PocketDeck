@@ -1811,7 +1811,7 @@ dependencies = [
 
 [[package]]
 name = "pocketdeck-windows-agent"
-version = "1.7.0"
+version = "1.7.1"
 dependencies = [
  "anyhow",
  "base64",

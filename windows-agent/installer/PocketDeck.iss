@@ -1,5 +1,5 @@
 #define ProductName "PocketDeck"
-#define ProductVersion "1.7.0"
+#define ProductVersion "1.7.1"
 #define ProductId "{{F0E2CA84-357A-48BE-98D4-6375FB85734F}"
 #define StartupValue "PocketDeckAgent"
 

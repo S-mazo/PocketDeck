@@ -9,7 +9,32 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, RwLock};
 use tokio::sync::broadcast;
 
-fn main() -> anyhow::Result<()> {
+fn main() {
+    if let Err(err) = run() {
+        let message = format!("{err:#}");
+        let data_dir = app_data_dir();
+        let _ = std::fs::create_dir_all(&data_dir);
+        let log_line = format!(
+            "[{}] ERROR: {message}\n",
+            chrono::Local::now().format("%Y-%m-%d %H:%M:%S")
+        );
+        let _ = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(data_dir.join("agent.log"))
+            .and_then(|mut f| std::io::Write::write_all(&mut f, log_line.as_bytes()));
+        windows_system::show_error_dialog(
+            "PocketDeck — Error al iniciar",
+            &format!(
+                "{message}\n\nSe guardó el detalle en:\n{}",
+                data_dir.join("agent.log").display()
+            ),
+        );
+        std::process::exit(1);
+    }
+}
+
+fn run() -> anyhow::Result<()> {
     #[cfg(windows)]
     let Some(open_settings_event) = pocketdeck_agent::tray::open_settings_event()? else {
         return Ok(());

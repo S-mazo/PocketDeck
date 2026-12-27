@@ -150,3 +150,27 @@ pub fn show_system_notification(title: &str, body: &str) {
 pub fn show_system_notification(title: &str, body: &str) {
     tracing::info!(title, body, "System notification");
 }
+
+#[cfg(windows)]
+pub fn show_error_dialog(title: &str, body: &str) {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::PCWSTR;
+    use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
+
+    let wide_title: Vec<u16> = OsStr::new(title).encode_wide().chain(Some(0)).collect();
+    let wide_body: Vec<u16> = OsStr::new(body).encode_wide().chain(Some(0)).collect();
+    unsafe {
+        let _ = MessageBoxW(
+            None,
+            PCWSTR(wide_body.as_ptr()),
+            PCWSTR(wide_title.as_ptr()),
+            MB_OK | MB_ICONERROR,
+        );
+    }
+}
+
+#[cfg(not(windows))]
+pub fn show_error_dialog(title: &str, body: &str) {
+    eprintln!("{title}: {body}");
+}
