@@ -534,6 +534,8 @@ code, pre, .mono { font-family: var(--font-mono); }
 .dl-status {
   margin-top: 1rem; font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted);
 }
+.dl-actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
+.dl-actions .btn { flex: 1 1 auto; }
 
 /* Minimal Footer with bottom-left clearance for #crow-overlay */
 .site-footer {

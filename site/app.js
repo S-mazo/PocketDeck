@@ -88,7 +88,8 @@
       dl_android_desc: 'Compatible with Android 7.0 – 16 (API 24–36). Enable "Install unknown apps" for your browser or file manager.',
       dl_android_btn: 'Download APK',
       dl_win_desc: 'Per-user Inno Setup installer or standalone portable executable for x64 Windows 10. Optional auto-start at login.',
-      dl_win_btn: 'Download Windows Agent',
+      dl_win_btn: 'Download Installer (.exe)',
+      dl_win_portable_btn: 'Portable (.exe)',
       dl_fallback: 'Showing latest configured versions. Live counts sync automatically from GitHub Releases.',
       dl_synced: 'Synced with GitHub Releases',
       dl_downloads_fmt: '{n} total downloads on GitHub Releases',
@@ -166,7 +167,8 @@
       dl_android_desc: 'Compatible con Android 7.0 – 16 (API 24–36). Habilita "Instalar apps desconocidas" para tu navegador o gestor de archivos.',
       dl_android_btn: 'Descargar APK',
       dl_win_desc: 'Instalador Inno Setup por usuario o ejecutable portable para Windows 10 x64. Inicio automático opcional.',
-      dl_win_btn: 'Descargar Agente Windows',
+      dl_win_btn: 'Descargar instalador (.exe)',
+      dl_win_portable_btn: 'Portable (.exe)',
       dl_fallback: 'Mostrando las últimas versiones configuradas. El conteo real se sincroniza automáticamente con GitHub Releases.',
       dl_synced: 'Sincronizado con GitHub Releases',
       dl_downloads_fmt: '{n} descargas totales en GitHub Releases',
@@ -201,6 +203,13 @@
   let isPlaying = false;
   let activeShot = 0;
   let toastTimer = null;
+  let syncedDownloads = null;
+  let syncedTag = null;
+
+  function extractVersion(filename, fallback) {
+    const m = String(filename || '').match(/v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/i);
+    return m ? `v${m[1]}` : fallback;
+  }
 
   const t = key => (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
 
@@ -298,6 +307,14 @@
       if (modeEl) modeEl.textContent = t(th.mode === 'light' ? 'mode_light' : 'mode_dark');
     });
     renderMedia();
+    if (syncedDownloads !== null) {
+      const heroMeta = document.getElementById('hero-downloads-meta');
+      if (heroMeta) heroMeta.textContent = t('dl_downloads_fmt').replace('{n}', syncedDownloads.toLocaleString());
+    }
+    if (syncedTag) {
+      const statusEl = document.getElementById('dl-status');
+      if (statusEl) statusEl.textContent = `${t('dl_synced')} (${syncedTag})`;
+    }
     if (persist) localStorage.setItem('pd_lang', currentLang);
   }
 
@@ -334,26 +351,45 @@
 
       let totalDownloads = 0;
       let latestApk = null;
-      let latestWin = null;
+      let latestWinSetup = null;
+      let latestWinPortable = null;
       let latestTag = releases[0].tag_name;
 
       for (const rel of releases) {
         if (!Array.isArray(rel.assets)) continue;
         for (const asset of rel.assets) {
           totalDownloads += Number(asset.download_count || 0);
-          if (!latestApk && /\.apk$/i.test(asset.name)) latestApk = { url: asset.browser_download_url, tag: rel.tag_name };
-          if (!latestWin && /\.exe$/i.test(asset.name)) latestWin = { url: asset.browser_download_url, tag: rel.tag_name };
+          if (!latestApk && /\.apk$/i.test(asset.name)) {
+            latestApk = { url: asset.browser_download_url, version: extractVersion(asset.name, rel.tag_name) };
+          }
+          if (!latestWinSetup && /setup.*\.exe$/i.test(asset.name)) {
+            latestWinSetup = { url: asset.browser_download_url, version: extractVersion(asset.name, 'v1.7.1') };
+          } else if (!latestWinPortable && /\.exe$/i.test(asset.name) && !/setup/i.test(asset.name)) {
+            latestWinPortable = { url: asset.browser_download_url, version: extractVersion(asset.name, 'v1.7.1') };
+          }
         }
       }
 
       if (latestApk) {
         document.getElementById('dl-android-btn').href = latestApk.url;
-        document.getElementById('dl-android-badge').textContent = `Android · ${latestApk.tag}`;
+        document.getElementById('dl-android-badge').textContent = `Android · ${latestApk.version}`;
       }
-      if (latestWin) {
-        document.getElementById('dl-win-btn').href = latestWin.url;
-        document.getElementById('dl-win-badge').textContent = `Windows 10 · ${latestWin.tag}`;
+      const primaryWin = latestWinSetup || latestWinPortable;
+      if (primaryWin) {
+        document.getElementById('dl-win-btn').href = primaryWin.url;
+        document.getElementById('dl-win-badge').textContent = `Windows 10 · ${primaryWin.version}`;
       }
+      const portableBtn = document.getElementById('dl-win-portable-btn');
+      if (portableBtn) {
+        if (latestWinPortable) {
+          portableBtn.href = latestWinPortable.url;
+          portableBtn.hidden = false;
+        } else {
+          portableBtn.hidden = true;
+        }
+      }
+      syncedDownloads = totalDownloads;
+      syncedTag = latestTag;
       if (heroMeta && totalDownloads >= 0) {
         heroMeta.textContent = t('dl_downloads_fmt').replace('{n}', totalDownloads.toLocaleString());
       }
