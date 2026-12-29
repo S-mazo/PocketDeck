@@ -27,10 +27,11 @@
 
 Obtén la última versión directamente desde **[GitHub Releases](https://github.com/S-mazo/PocketDeck/releases/latest)**:
 
-- **Android (`v1.8.4`):** archivo APK para **Android 7.0 – 16** (API 24–36). Ábrelo en tu teléfono y habilita *"Instalar apps desconocidas"* para tu navegador o gestor de archivos.
-- **Agente Windows 10 (`v1.7.1`):** instalador por usuario `PocketDeck-Windows-Setup.exe` o ejecutable portable `pocketdeck-agent.exe` (`x64`, `~2.8 MB`).
+- **Android (`v1.8.4`):** `PocketDeck-v1.8.4.apk` para **Android 7.0 – 16** (API 24–36). Ábrelo en tu teléfono y habilita *"Instalar apps desconocidas"* para tu navegador o gestor de archivos.
+- **Agente Windows 10 (`v1.7.1`):** instalador por usuario `PocketDeck-Windows-Setup-v1.7.1.exe` (`~3.0 MB`) o ejecutable portable `PocketDeck-Windows-Portable-v1.7.1.exe` (`x64`, `~2.8 MB`).
+- **Integridad:** verifica las descargas usando `SHA256SUMS.txt` adjunto en la release.
 
-El contador de **Descargas** en la parte superior se actualiza automáticamente con cada descarga realizada desde GitHub Releases una vez el repositorio sea público y se publiquen los binarios en una release.
+El contador de **Descargas** en la parte superior se actualiza automáticamente con cada descarga realizada desde GitHub Releases.
 
 **PocketDeck** conecta un teléfono Android con un agente de Windows para controlar el audio, la reproducción y accesos configurados en el PC desde una red local. La conexión con el agente usa TLS y emparejamiento mediante QR. No se necesita una cuenta en la nube para esta comunicación.
 
@@ -136,13 +137,13 @@ El instalador permite elegir la carpeta de destino y activar opcionalmente **Ini
 Para compilar el instalador desde el código, construye primero el agente en modo release y ejecuta Inno Setup 7 sobre `windows-agent/installer/PocketDeck.iss`. El archivo resultante se genera en `windows-agent/target/installer/`.
 
 ### Instalación y arranque opcional con Windows
-Si prefieres usar el ejecutable independiente sin instalador:
-1. Copia `pocketdeck-agent.exe` a una carpeta fija, por ejemplo:
-   `C:\Users\<TU_USUARIO>\AppData\Local\Programs\PocketDeck\pocketdeck-agent.exe`
+Si prefieres usar el ejecutable independiente sin instalador (`PocketDeck-Windows-Portable-v1.7.1.exe` desde Releases, o `pocketdeck-agent.exe` compilado desde código):
+1. Copia `PocketDeck-Windows-Portable-v1.7.1.exe` (o `pocketdeck-agent.exe`) a una carpeta fija, por ejemplo:
+   `C:\Users\<TU_USUARIO>\AppData\Local\Programs\PocketDeck\PocketDeck-Windows-Portable-v1.7.1.exe`
 2. Ejecútalo con doble clic: aparecerá el **icono de PocketDeck en la bandeja del sistema** (junto al reloj).
 3. *(Opcional)* Para iniciarlo automáticamente al encender el PC:
    - Presiona `Win + R`, escribe `shell:startup` y pulsa Enter.
-   - Crea ahí un acceso directo apuntando a `pocketdeck-agent.exe`.
+   - Crea ahí un acceso directo apuntando a tu archivo `.exe`.
 4. En la bandeja de Windows, haz clic derecho en PocketDeck y elige **Abrir configuración de PocketDeck**. En **Aplicaciones**, autoriza una app del menú Inicio o selecciona un `.exe` local. Puedes renombrarla o quitar su permiso sin desinstalarla. En Android, edita un botón del Deck y selecciona **Abrir aplicación**.
 
 ---
@@ -155,7 +156,7 @@ Por defecto, el agente escucha en el puerto TCP `8443` sobre una dirección IPv4
 Ve a **Configuración → Red e Internet → Wi‑Fi → Propiedades de la red** y selecciona **Privada** (no Pública).
 
 ### Paso B: Permite solo el ejecutable del agente en el perfil Privado
-Comprueba si ya existe una regla para PocketDeck y evita duplicarla. En PowerShell como administrador, ajusta la ruta si instalaste el agente en otra carpeta:
+Comprueba si ya existe una regla para PocketDeck y evita duplicarla. En PowerShell como administrador (si usas el portable, apunta `$agentPath` a `PocketDeck-Windows-Portable-v1.7.1.exe`):
 
 ```powershell
 $agentPath = Join-Path $env:LOCALAPPDATA "Programs\PocketDeck\pocketdeck-agent.exe"
@@ -219,15 +220,15 @@ java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapp
 
 ## 6. Cómo medir consumo de RAM y CPU en reposo (Windows 10)
 
-Con `pocketdeck-agent.exe` ejecutándose en segundo plano y sin ningún teléfono enviando comandos:
+Con `pocketdeck-agent.exe` (o `PocketDeck-Windows-Portable-v1.7.1.exe`) ejecutándose en segundo plano y sin ningún teléfono enviando comandos:
 
 ### Desde el Administrador de tareas
 1. Presiona `Ctrl + Shift + Esc` → pestaña **Detalles**.
-2. Busca `pocketdeck-agent.exe` y observa las columnas **CPU** (`00` en reposo) y **Memoria (espacio de trabajo privado activo)** (esperado: `~6–16 MB`).
+2. Busca `pocketdeck-agent.exe` (o `PocketDeck-Windows-Portable-v1.7.1.exe`) y observa las columnas **CPU** (`00` en reposo) y **Memoria (espacio de trabajo privado activo)** (esperado: `~6–16 MB`).
 
 ### Desde PowerShell (muestra promedio de 30 segundos en reposo)
 ```powershell
-$proc = Get-Process pocketdeck-agent
+$proc = Get-Process pocketdeck-agent # o PocketDeck-Windows-Portable-v1.7.1
 $cpu1 = $proc.CPU
 Start-Sleep -Seconds 30
 $proc.Refresh()
@@ -243,7 +244,7 @@ Write-Host "PocketDeck en reposo -> RAM privada: $ramMB MB | CPU promedio (30s):
 
 ### En Windows 10
 1. Haz clic derecho en el icono de la bandeja y pulsa **Salir de PocketDeck**.
-2. Desinstala desde Aplicaciones de Windows (o elimina `pocketdeck-agent.exe` y el acceso directo en `shell:startup`).
+2. Desinstala desde Aplicaciones de Windows (o elimina `PocketDeck-Windows-Portable-v1.7.1.exe` / `pocketdeck-agent.exe` y el acceso directo en `shell:startup`).
 3. Elimina la carpeta de datos y certificados locales: `%APPDATA%\PocketDeck`.
 4. Elimina la regla del firewall (PowerShell como Administrador):
    ```powershell

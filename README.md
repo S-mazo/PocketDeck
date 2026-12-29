@@ -27,10 +27,11 @@
 
 Get the latest binaries directly from **[GitHub Releases](https://github.com/S-mazo/PocketDeck/releases/latest)**:
 
-- **Android (`v1.8.4`):** APK for **Android 7.0 – 16** (API 24–36). Open it on your device and enable *"Install unknown apps"* for your browser or file manager.
-- **Windows 10 Agent (`v1.7.1`):** per-user installer `PocketDeck-Windows-Setup.exe` or portable executable `pocketdeck-agent.exe` (`x64`, `~2.8 MB`).
+- **Android (`v1.8.4`):** `PocketDeck-v1.8.4.apk` for **Android 7.0 – 16** (API 24–36). Open it on your device and enable *"Install unknown apps"* for your browser or file manager.
+- **Windows 10 Agent (`v1.7.1`):** per-user installer `PocketDeck-Windows-Setup-v1.7.1.exe` (`~3.0 MB`) or portable executable `PocketDeck-Windows-Portable-v1.7.1.exe` (`x64`, `~2.8 MB`).
+- **Integrity:** verify downloads using `SHA256SUMS.txt` attached to the release.
 
-The **Downloads** badge above automatically tracks total asset downloads across all GitHub Releases once the repository is public and binaries are attached to a release.
+The **Downloads** badge above automatically tracks total asset downloads across all GitHub Releases.
 
 **PocketDeck** connects an Android phone to a lightweight Windows tray agent over your local private Wi-Fi using TLS and one-time QR pairing. No cloud account is required.
 
@@ -134,13 +135,13 @@ The installer lets you choose the destination folder and optionally enable **Sta
 To compile the installer from source, build the release agent first and run Inno Setup 7 on `windows-agent/installer/PocketDeck.iss`. Output is placed in `windows-agent/target/installer/`.
 
 ### Portable setup & optional auto-start
-If you prefer the standalone executable:
-1. Copy `pocketdeck-agent.exe` to a permanent folder, for example:
-   `C:\Users\<YOUR_USER>\AppData\Local\Programs\PocketDeck\pocketdeck-agent.exe`
+If you prefer the standalone executable (`PocketDeck-Windows-Portable-v1.7.1.exe` from Releases, or `pocketdeck-agent.exe` built from source):
+1. Copy `PocketDeck-Windows-Portable-v1.7.1.exe` (or `pocketdeck-agent.exe`) to a permanent folder, for example:
+   `C:\Users\<YOUR_USER>\AppData\Local\Programs\PocketDeck\PocketDeck-Windows-Portable-v1.7.1.exe`
 2. Double-click it: the **PocketDeck icon** appears in the system tray (near the clock).
 3. *(Optional)* Start with Windows:
    - Press `Win + R`, type `shell:startup`, and press Enter.
-   - Create a shortcut pointing to `pocketdeck-agent.exe`.
+   - Create a shortcut pointing to your `.exe` file.
 4. Right-click the tray icon and choose **Open PocketDeck settings**. Under **Apps**, authorize a Start Menu app or local `.exe`. You can rename or revoke permission without uninstalling. In Android, edit a Deck button and pick **Open app**.
 
 ---
@@ -153,7 +154,7 @@ By default, the agent listens on TCP port `8443` on a private IPv4 address. A pr
 Go to **Settings → Network & Internet → Wi-Fi → Network properties** and choose **Private** (not Public).
 
 ### Step B: Allow only the agent executable on the Private profile
-Check that no duplicate PocketDeck rule exists, then run in PowerShell as Administrator (adjust path if needed):
+Check that no duplicate PocketDeck rule exists, then run in PowerShell as Administrator (if using the portable binary, point `$agentPath` to `PocketDeck-Windows-Portable-v1.7.1.exe` instead):
 
 ```powershell
 $agentPath = Join-Path $env:LOCALAPPDATA "Programs\PocketDeck\pocketdeck-agent.exe"
@@ -216,15 +217,15 @@ java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapp
 
 ## 6. Measuring Idle RAM & CPU Usage (Windows 10)
 
-With `pocketdeck-agent.exe` running idle and no phone sending commands:
+With `pocketdeck-agent.exe` (or `PocketDeck-Windows-Portable-v1.7.1.exe`) running idle and no phone sending commands:
 
 ### Task Manager
 1. Press `Ctrl + Shift + Esc` → **Details** tab.
-2. Find `pocketdeck-agent.exe` and inspect **CPU** (`00` idle) and **Memory (active private working set)** (expected: `~6–16 MB`).
+2. Find `pocketdeck-agent.exe` (or `PocketDeck-Windows-Portable-v1.7.1.exe`) and inspect **CPU** (`00` idle) and **Memory (active private working set)** (expected: `~6–16 MB`).
 
 ### PowerShell (30-second idle sample)
 ```powershell
-$proc = Get-Process pocketdeck-agent
+$proc = Get-Process pocketdeck-agent # or PocketDeck-Windows-Portable-v1.7.1
 $cpu1 = $proc.CPU
 Start-Sleep -Seconds 30
 $proc.Refresh()
@@ -240,7 +241,7 @@ Write-Host "PocketDeck idle -> Private RAM: $ramMB MB | Avg CPU (30s): $cpuPct%"
 
 ### Windows 10
 1. Right-click the tray icon and click **Exit PocketDeck**.
-2. Uninstall from Windows Apps (or remove `pocketdeck-agent.exe` and any shortcut in `shell:startup`).
+2. Uninstall from Windows Apps (or remove `PocketDeck-Windows-Portable-v1.7.1.exe` / `pocketdeck-agent.exe` and any shortcut in `shell:startup`).
 3. Remove local data and certificates: `%APPDATA%\PocketDeck`.
 4. Remove the firewall rule (PowerShell as Administrator):
    ```powershell
