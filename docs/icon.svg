@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="PocketDeck icon">
+  <defs>
+    <linearGradient id="pd-bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100">
+      <stop offset="0%" stop-color="#241B3F" />
+      <stop offset="100%" stop-color="#121328" />
+    </linearGradient>
+    <linearGradient id="pd-play" gradientUnits="userSpaceOnUse" x1="55.8" y1="65.4" x2="78.2" y2="65.4">
+      <stop offset="0%" stop-color="#AE93FF" />
+      <stop offset="100%" stop-color="#7EE9DD" />
+    </linearGradient>
+  </defs>
+  <rect x="4.5" y="4.5" width="91" height="91" rx="20" fill="#554791" />
+  <rect x="7.5" y="7.5" width="85" height="85" rx="17" fill="url(#pd-bg)" />
+  <rect x="23" y="23" width="23.5" height="23.5" rx="4.7" fill="#D9CBFF" fill-opacity="0.95" />
+  <rect x="53.5" y="23" width="23.5" height="23.5" rx="4.7" fill="#D9CBFF" fill-opacity="0.78" />
+  <rect x="23" y="53.5" width="23.5" height="23.5" rx="4.7" fill="#D9CBFF" fill-opacity="0.68" />
+  <polygon points="55.8,52.4 78.2,65.4 55.8,78.4" fill="url(#pd-play)" />
+</svg>

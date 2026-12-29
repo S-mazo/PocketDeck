@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en" data-theme="obsidian">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PocketDeck — Local Stream Deck for Windows 10 &amp; Android</title>
+  <meta name="description" content="Control Windows media, per-app audio mixer, outputs, and custom actions from Android over encrypted local Wi-Fi (TLS + QR). Rust agent and Kotlin Compose app.">
+  <meta name="keywords" content="PocketDeck, Stream Deck Android, Windows audio controller, local TLS QR pairing, Rust Windows tray agent, Kotlin Jetpack Compose, SteelSeries Sonar mixer, per-app volume control">
+  <meta name="author" content="Samuel Mazo">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <meta name="application-name" content="PocketDeck">
+  <meta name="theme-color" content="#0A0E17" id="meta-theme-color">
+  <meta name="color-scheme" content="dark light">
+  <link rel="canonical" href="https://pocketdeck.s-mazo.tech/">
+  <link rel="alternate" hreflang="en" href="https://pocketdeck.s-mazo.tech/">
+  <link rel="alternate" hreflang="es" href="https://pocketdeck.s-mazo.tech/">
+  <link rel="alternate" hreflang="x-default" href="https://pocketdeck.s-mazo.tech/">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=1.8.4">
+  <link rel="icon" type="image/png" sizes="512x512" href="assets/app-icon-512.png?v=1.8.4">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=1.8.4">
+  <link rel="manifest" href="site.webmanifest">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PocketDeck">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="es_ES">
+  <meta property="og:url" content="https://pocketdeck.s-mazo.tech/">
+  <meta property="og:title" content="PocketDeck — Local Stream Deck for Windows 10 &amp; Android">
+  <meta property="og:description" content="Media controls, per-app audio mixer, output switching, Mini Sonar, and one-tap profiles over local encrypted Wi-Fi (TLS + QR). No cloud account required.">
+  <meta property="og:image" content="https://pocketdeck.s-mazo.tech/assets/og-image.png?v=1.8.4">
+  <meta property="og:image:secure_url" content="https://pocketdeck.s-mazo.tech/assets/og-image.png?v=1.8.4">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="PocketDeck app icon — Local Stream Deck for Windows 10 and Android">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="PocketDeck — Local Stream Deck for Windows 10 &amp; Android">
+  <meta name="twitter:description" content="Lightweight Rust tray agent + Jetpack Compose Android deck connected over pinned local TLS and QR pairing.">
+  <meta name="twitter:image" content="https://pocketdeck.s-mazo.tech/assets/og-image.png?v=1.8.4">
+  <meta name="twitter:image:alt" content="PocketDeck app icon — Local Stream Deck for Windows 10 and Android">
+
+  <!-- Structured Data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "name": "PocketDeck",
+        "url": "https://pocketdeck.s-mazo.tech/",
+        "inLanguage": ["en", "es"]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "name": "PocketDeck",
+        "url": "https://pocketdeck.s-mazo.tech/",
+        "description": "Local pocket Stream Deck for Windows 10 and Android: media control, per-app audio mixer, output switching, Mini Sonar, profiles, and custom touch pads over encrypted LAN (TLS + QR).",
+        "image": "https://pocketdeck.s-mazo.tech/assets/app-icon-512.png?v=1.8.4",
+        "screenshot": [
+          "https://pocketdeck.s-mazo.tech/assets/deck-home.png",
+          "https://pocketdeck.s-mazo.tech/assets/audio-mixer.png",
+          "https://pocketdeck.s-mazo.tech/assets/profiles.png",
+          "https://pocketdeck.s-mazo.tech/assets/customize-themes.png"
+        ],
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Android 7.0 - 16, Windows 10 (x64)",
+        "softwareVersion": "1.8.4",
+        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+        "downloadUrl": "https://github.com/S-mazo/PocketDeck/releases/latest",
+        "inLanguage": ["en", "es"],
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "author": {
+          "@type": "Person",
+          "name": "Samuel Mazo",
+          "url": "https://s-mazo.tech"
+        }
+      }
+    ]
+  }
+  </script>
+
+  <link rel="stylesheet" href="styles.css?v=1.8.4">
+</head>
+<body id="top">
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand">
+        <img src="favicon.svg?v=1.8.4" alt="PocketDeck" width="32" height="32">
+        <span>PocketDeck</span>
+        <span class="brand-dot" aria-hidden="true"></span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#features" data-i18n="nav_features">Features</a>
+        <a href="#screenshots" data-i18n="nav_screenshots">Screenshots</a>
+        <a href="#themes" data-i18n="nav_themes">Themes</a>
+        <a href="#architecture" data-i18n="nav_architecture">Architecture</a>
+        <a href="#download" data-i18n="nav_download">Download</a>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="pill-btn" id="theme-quick-btn" aria-expanded="false" aria-controls="theme-popover" aria-label="Switch theme">
+          <span class="theme-dot-live" aria-hidden="true"></span>
+          <span id="theme-quick-label">Obsidian</span>
+        </button>
+
+        <button type="button" class="pill-btn" id="lang-toggle" aria-label="Toggle language">
+          <span id="lang-label">ES</span>
+        </button>
+
+        <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+
+        <div class="theme-popover" id="theme-popover" hidden>
+          <div class="theme-popover-title" data-i18n="theme_popover_title">App Theme Presets</div>
+          <div class="theme-popover-list" id="theme-popover-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation" hidden>
+      <a href="#features" data-i18n="nav_features">Features</a>
+      <a href="#screenshots" data-i18n="nav_screenshots">Screenshots</a>
+      <a href="#themes" data-i18n="nav_themes">Themes</a>
+      <a href="#architecture" data-i18n="nav_architecture">Architecture</a>
+      <a href="#download" data-i18n="nav_download">Download</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            <span data-i18n="hero_eyebrow">100% Local · TLS + QR · GPL-3.0-only</span>
+          </div>
+          <h1 class="hero-title" data-i18n-html="hero_title">Your pocket <span>Stream Deck</span> for Windows 10.</h1>
+          <p class="hero-subtitle" data-i18n="hero_subtitle">
+            Control PC media, per-app volume, audio outputs, Mini Sonar channels, and approved Windows macros from Android over encrypted local Wi-Fi — zero cloud accounts.
+          </p>
+          <div class="hero-ctas">
+            <a href="#download" class="btn btn-primary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12"></path>
+                <path d="m7 10 5 5 5-5"></path>
+                <path d="M5 21h14"></path>
+              </svg>
+              <span data-i18n="hero_cta_dl">Download Latest</span>
+            </a>
+            <a href="https://github.com/S-mazo/PocketDeck" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55v-2.1c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a10.9 10.9 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.13v3.16c0 .31.21.67.8.55C20.21 21.39 23.5 17.08 23.5 12 23.5 5.65 18.35.5 12 .5Z"/>
+              </svg>
+              <span data-i18n="hero_cta_gh">View on GitHub</span>
+            </a>
+          </div>
+          <div class="hero-meta">
+            <span>Android 7.0 – 16 (v1.8.4)</span>
+            <span>Windows 10 Rust Agent (v1.7.1)</span>
+            <span id="hero-downloads-meta" data-i18n="hero_downloads_pending">Downloads synced via GitHub Releases</span>
+          </div>
+        </div>
+
+        <!-- Interactive PocketDeck Console -->
+        <aside class="hero-console" aria-label="Interactive PocketDeck preview">
+          <div class="console-top">
+            <div>
+              <div class="console-kicker" data-i18n="console_kicker">Desktop Control</div>
+              <div class="console-title">PocketDeck</div>
+            </div>
+            <span class="pill-btn" data-i18n="console_demo_badge">Interactive</span>
+          </div>
+
+          <div class="status-card">
+            <div class="status-badge" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+                <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+              </svg>
+            </div>
+            <div>
+              <div class="status-label">Studio PC</div>
+              <div class="status-sub" id="console-status-sub" data-i18n="console_tls">Secure connection · TLS</div>
+            </div>
+          </div>
+
+          <div class="media-card">
+            <div class="media-top">
+              <div class="media-art" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 18V5l12-2v13"></path>
+                  <circle cx="6" cy="18" r="3"></circle>
+                  <circle cx="18" cy="16" r="3"></circle>
+                </svg>
+              </div>
+              <div class="media-meta">
+                <div class="media-source" id="media-state-label">Paused · ytm-rs</div>
+                <div class="media-track" id="media-track-title">Let There Be Drums</div>
+                <div class="media-artist" id="media-track-artist">Feder, UPSAHL</div>
+              </div>
+            </div>
+            <div class="media-controls">
+              <button type="button" class="ctrl-btn" id="btn-prev" aria-label="Previous track">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+              </button>
+              <button type="button" class="ctrl-btn ctrl-btn-play" id="btn-play">
+                <svg id="play-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+                <span id="play-label" data-i18n="ctrl_play">Play</span>
+              </button>
+              <button type="button" class="ctrl-btn" id="btn-next" aria-label="Next track">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m6 18 8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="sonar-card">
+            <div class="sonar-header">
+              <h3>Mini Sonar</h3>
+              <span data-i18n="sonar_sub">Per-channel audio</span>
+            </div>
+
+            <div class="channel-row">
+              <div class="channel-meta">
+                <span>Gaming</span>
+                <span class="channel-val">
+                  <span class="tabular" id="val-gaming">38%</span>
+                  <button type="button" class="mute-btn" data-mute="gaming" aria-pressed="false" aria-label="Toggle Gaming mute">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                  </button>
+                </span>
+              </div>
+              <input class="channel-slider" type="range" min="0" max="100" value="38" data-channel="gaming" aria-label="Gaming volume">
+            </div>
+
+            <div class="channel-row">
+              <div class="channel-meta">
+                <span>Media</span>
+                <span class="channel-val">
+                  <span class="tabular" id="val-media">100%</span>
+                  <button type="button" class="mute-btn" data-mute="media" aria-pressed="false" aria-label="Toggle Media mute">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                  </button>
+                </span>
+              </div>
+              <input class="channel-slider" type="range" min="0" max="100" value="100" data-channel="media" aria-label="Media volume">
+            </div>
+
+            <div class="channel-row">
+              <div class="channel-meta">
+                <span>Chat</span>
+                <span class="channel-val">
+                  <span class="tabular" id="val-chat">62%</span>
+                  <button type="button" class="mute-btn" data-mute="chat" aria-pressed="false" aria-label="Toggle Chat mute">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                  </button>
+                </span>
+              </div>
+              <input class="channel-slider" type="range" min="0" max="100" value="62" data-channel="chat" aria-label="Chat volume">
+            </div>
+          </div>
+
+          <div class="profile-pills" role="group" aria-label="Quick audio profiles">
+            <button type="button" class="profile-pill" data-profile="music" aria-pressed="true" data-i18n="prof_music">Music</button>
+            <button type="button" class="profile-pill" data-profile="night" aria-pressed="false" data-i18n="prof_night">Night</button>
+            <button type="button" class="profile-pill" data-profile="meeting" aria-pressed="false" data-i18n="prof_meeting">Meeting</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker" data-i18n="feat_kicker">Capabilities</div>
+          <h2 class="section-title" data-i18n="feat_title">Built for fast, one-handed PC control.</h2>
+          <p class="section-desc" data-i18n="feat_desc">Everything stays on your private LAN with minimal overhead and zero background cloud dependencies.</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            </div>
+            <h3 data-i18n="f1_title">Media &amp; Sessions</h3>
+            <p data-i18n="f1_desc">Play, pause, skip tracks, view album art, and switch between active Windows players via WinRT GSMTC.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            </div>
+            <h3 data-i18n="f2_title">Mixer &amp; Output Switcher</h3>
+            <p data-i18n="f2_desc">Master and per-app Core Audio volume plus verified default playback switching with A, B, and C favorite slots.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+            </div>
+            <h3 data-i18n="f3_title">Mini Sonar Integration</h3>
+            <p data-i18n="f3_desc">Independent Gaming, Media, Aux, and Chat sliders when SteelSeries Sonar is active — automatically hidden otherwise.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+            </div>
+            <h3 data-i18n="f4_title">Profiles &amp; Touch Pads</h3>
+            <p data-i18n="f4_desc">Trigger multi-setting audio profiles in one tap and launch PC-approved apps or macros with optional local GIF icons.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.12-.29-.29-.44-.65-.44-1.12a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2Z"/></svg>
+            </div>
+            <h3 data-i18n="f5_title">9 Curated Themes</h3>
+            <p data-i18n="f5_desc">Switch between Obsidian Neon, Cyber Violet, Studio Amber, Emerald Pro, Light Studio, Paper, and custom accents.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <h3 data-i18n="f6_title">Pinned Local TLS</h3>
+            <p data-i18n="f6_desc">RFC1918 subnet enforcement, SHA-256 certificate pinning via one-time QR, Android Keystore tokens, and instant tray revocation.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real-Device Screenshots -->
+    <section class="section" id="screenshots">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker" data-i18n="shots_kicker">Real-Device Capture</div>
+          <h2 class="section-title" data-i18n="shots_title">Actual Android app over local TLS.</h2>
+          <p class="section-desc" data-i18n="shots_desc">Captured on Android 16 (API 36, arm64-v8a) connected live to the Windows 10 Rust tray agent. Tap any screen to inspect.</p>
+        </div>
+
+        <div class="screenshots-grid">
+          <article class="shot-card">
+            <button type="button" class="shot-trigger" data-shot-index="0">
+              <img src="assets/deck-home.png" alt="PocketDeck Deck Home screen with media controls and Mini Sonar" loading="lazy" width="1080" height="2159">
+              <div class="shot-caption">
+                <strong data-i18n="s0_title">Deck · Media &amp; Mini Sonar</strong>
+                <span data-i18n="s0_desc">Live TLS status, playback, and channels.</span>
+              </div>
+            </button>
+          </article>
+
+          <article class="shot-card">
+            <button type="button" class="shot-trigger" data-shot-index="1">
+              <img src="assets/audio-mixer.png" alt="PocketDeck Audio screen with Windows outputs and A B C slots" loading="lazy" width="1080" height="2159">
+              <div class="shot-caption">
+                <strong data-i18n="s1_title">Audio · Outputs &amp; Mixer</strong>
+                <span data-i18n="s1_desc">Favorite slots A, B, C and Sonar route.</span>
+              </div>
+            </button>
+          </article>
+
+          <article class="shot-card">
+            <button type="button" class="shot-trigger" data-shot-index="2">
+              <img src="assets/profiles.png" alt="PocketDeck Profiles screen with one-tap audio scenes" loading="lazy" width="1080" height="2159">
+              <div class="shot-caption">
+                <strong data-i18n="s2_title">Profiles · Quick Scenes</strong>
+                <span data-i18n="s2_desc">One-tap output, volume, and media presets.</span>
+              </div>
+            </button>
+          </article>
+
+          <article class="shot-card">
+            <button type="button" class="shot-trigger" data-shot-index="3">
+              <img src="assets/customize-themes.png" alt="PocketDeck Style screen showing 9 curated themes" loading="lazy" width="1080" height="2159">
+              <div class="shot-caption">
+                <strong data-i18n="s3_title">Style · Themes &amp; Layout</strong>
+                <span data-i18n="s3_desc">9 built-in palettes and custom accents.</span>
+              </div>
+            </button>
+          </article>
+        </div>
+        <p class="mobile-swipe-hint" data-i18n="shots_swipe">Swipe horizontally to inspect all screens</p>
+      </div>
+    </section>
+
+    <!-- 9-Theme Studio -->
+    <section class="section" id="themes">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker" data-i18n="themes_kicker">Appearance Studio</div>
+          <h2 class="section-title" data-i18n="themes_title">Preview all 9 PocketDeck themes live.</h2>
+          <p class="section-desc" data-i18n="themes_desc">Every palette below is pulled directly from the Android app color tokens. Click any card to theme this page.</p>
+        </div>
+
+        <div class="theme-grid" id="theme-grid"></div>
+      </div>
+    </section>
+
+    <!-- Architecture -->
+    <section class="section" id="architecture">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker" data-i18n="arch_kicker">Architecture</div>
+          <h2 class="section-title" data-i18n="arch_title">Direct local link. Zero middlemen.</h2>
+        </div>
+
+        <div class="arch-strip">
+          <div class="arch-node">
+            <div class="arch-tag">ANDROID · KOTLIN</div>
+            <h3 data-i18n="arch1_title">Jetpack Compose UI</h3>
+            <p data-i18n="arch1_desc">Material 3 one-handed controls, Room persistence, CameraX QR scanner, and Android Keystore AES-256-GCM credential vault.</p>
+          </div>
+          <div class="arch-node">
+            <div class="arch-tag">LAN · PORT 8443</div>
+            <h3 data-i18n="arch2_title">Pinned TLS WebSocket</h3>
+            <p data-i18n="arch2_desc">One-time 120s QR pairing shares the SHA-256 certificate fingerprint. Only approved macro IDs cross the wire — never shell strings.</p>
+          </div>
+          <div class="arch-node">
+            <div class="arch-tag">WINDOWS 10 · RUST</div>
+            <h3 data-i18n="arch3_title">Lightweight Tray Agent</h3>
+            <p data-i18n="arch3_desc">Single native binary (~2.8 MB) using tokio-rustls, WinRT GSMTC, Core Audio COM, and wrapped IPolicyConfig verification.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download -->
+    <section class="section" id="download">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker" data-i18n="dl_kicker">Releases</div>
+          <h2 class="section-title" data-i18n="dl_title">Install PocketDeck on phone and PC.</h2>
+          <p class="section-desc" data-i18n="dl_desc">Download both components from GitHub Releases, verify your private Wi-Fi profile, and pair in seconds using the tray QR code.</p>
+        </div>
+
+        <div class="download-grid">
+          <article class="dl-card">
+            <span class="dl-badge" id="dl-android-badge">Android · v1.8.4</span>
+            <h3>PocketDeck Android APK</h3>
+            <p data-i18n="dl_android_desc">Compatible with Android 7.0 – 16 (API 24–36). Enable "Install unknown apps" for your browser or file manager.</p>
+            <div class="dl-meta">
+              <span>Kotlin + Compose</span>
+              <span>minSdk 24 · targetSdk 36</span>
+            </div>
+            <a id="dl-android-btn" href="https://github.com/S-mazo/PocketDeck/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-primary" data-i18n="dl_android_btn">Download APK</a>
+          </article>
+
+          <article class="dl-card">
+            <span class="dl-badge" id="dl-win-badge">Windows 10 · v1.7.1</span>
+            <h3>PocketDeck Windows Agent</h3>
+            <p data-i18n="dl_win_desc">Per-user Inno Setup installer or standalone portable executable for x64 Windows 10. Optional auto-start at login.</p>
+            <div class="dl-meta">
+              <span>Rust · x64</span>
+              <span>~2.8 MB portable</span>
+            </div>
+            <a id="dl-win-btn" href="https://github.com/S-mazo/PocketDeck/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" data-i18n="dl_win_btn">Download Windows Agent</a>
+          </article>
+        </div>
+
+        <p class="dl-status" id="dl-status" data-state="dl_fallback" data-i18n="dl_fallback">Showing latest configured versions. Live counts sync automatically from GitHub Releases.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Minimal Footer (bottom-left clearance for #crow-overlay) -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand-col">
+        <a href="#top" class="brand">
+          <span>PocketDeck</span>
+          <span class="brand-dot" aria-hidden="true"></span>
+        </a>
+        <p class="footer-copy">© 2026 Samuel Mazo (@S-mazo)</p>
+      </div>
+
+      <nav class="footer-links" aria-label="Footer links">
+        <a href="https://github.com/S-mazo/PocketDeck" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/S-mazo/PocketDeck/releases" target="_blank" rel="noopener noreferrer" data-i18n="footer_releases">Releases</a>
+        <a href="https://github.com/S-mazo/PocketDeck/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer" data-i18n="footer_security">Security</a>
+        <a href="https://github.com/S-mazo/PocketDeck/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0-only</a>
+        <a href="https://s-mazo.tech" target="_blank" rel="noopener noreferrer">s-mazo.tech</a>
+      </nav>
+    </div>
+  </footer>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightbox-title" aria-describedby="lightbox-caption" hidden>
+    <div class="lightbox-backdrop" id="lightbox-backdrop"></div>
+    <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close screenshot viewer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+    <div class="lightbox-dialog">
+      <button type="button" class="lightbox-nav lightbox-prev" id="lightbox-prev" aria-label="Previous screenshot">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+      <div class="lightbox-content">
+        <img id="lightbox-img" src="assets/deck-home.png" alt="">
+        <div class="lightbox-caption-bar">
+          <div>
+            <strong id="lightbox-title">Deck · Media &amp; Mini Sonar</strong>
+            <p id="lightbox-caption">Live TLS status, playback, and channels.</p>
+          </div>
+          <span class="lightbox-counter tabular" id="lightbox-counter">1 / 4</span>
+        </div>
+      </div>
+      <button type="button" class="lightbox-nav lightbox-next" id="lightbox-next" aria-label="Next screenshot">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- EXACT Crow SVG Overlay from s-mazo.tech -->
+  <a id="crow-overlay" href="https://github.com/S-mazo" target="_blank" rel="noopener noreferrer" aria-label="Samuel Mazo on GitHub (@S-mazo)" title="@S-mazo · GitHub">
+    <svg viewBox="0 0 1257.000000 1287.000000" aria-hidden="true">
+      <g transform="translate(0.000000,1287.000000) scale(0.100000,-0.100000)" stroke="none">
+        <path d="M6860 12853 c-111 -11 -263 -39 -395 -73 -800 -203 -1587 -821 -1936 -1520 -84 -169 -114 -276 -204 -725 -211 -1058 -388 -1654 -520 -1748 -22 -16 -168 -104 -325 -194 -1082 -628 -2107 -1332 -2865 -1967 -171 -144 -415 -358 -517 -455 l-88 -83 0 -3044 0 -3044 3884 0 3884 0 123 118 c370 354 688 804 983 1392 532 1062 866 2345 968 3715 16 223 16 934 0 1130 -72 859 -258 1452 -579 1848 -67 81 -142 151 -243 226 -157 115 -279 274 -349 455 -62 161 -76 237 -75 416 1 138 4 165 28 245 36 122 149 349 231 465 187 264 428 487 760 705 198 130 336 206 775 425 929 465 1639 867 1963 1113 114 86 222 198 175 182 -72 -25 -1231 -322 -1773 -454 -731 -178 -1893 -446 -1902 -438 -1 2 97 36 220 75 987 317 1999 566 3150 777 l338 61 -49 46 c-94 88 -261 148 -517 184 -182 26 -779 27 -1035 1 -623 -63 -1131 -157 -1776 -328 l-190 -50 -170 76 c-558 254 -1039 407 -1447 460 -107 14 -424 19 -527 8z"/>
+      </g>
+    </svg>
+  </a>
+
+  <script src="app.js?v=1.8.4" defer></script>
+</body>
+</html>

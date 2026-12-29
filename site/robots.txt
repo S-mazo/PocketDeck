@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://pocketdeck.s-mazo.tech/sitemap.xml

@@ -1,0 +1,23 @@
+{
+  "name": "PocketDeck — Local Stream Deck for Windows 10 & Android",
+  "short_name": "PocketDeck",
+  "description": "Control Windows media, per-app audio mixer, output switching, and custom actions from Android over encrypted local Wi-Fi (TLS + QR).",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0A0E17",
+  "theme_color": "#0A0E17",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/app-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
