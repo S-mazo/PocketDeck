@@ -90,7 +90,7 @@
   }
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=1.8.5">
+  <link rel="stylesheet" href="styles.css?v=1.8.6">
 </head>
 <body id="top">
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -175,8 +175,8 @@
             </a>
           </div>
           <div class="hero-meta">
-            <span>Android 7.0 – 16 (v1.8.4)</span>
-            <span>Windows 10 Rust Agent (v1.7.1)</span>
+            <span id="hero-android-ver">Android 7.0 – 16 (v1.8.4)</span>
+            <span id="hero-win-ver">Windows 10 Rust Agent (v1.7.1)</span>
             <span id="hero-downloads-meta" data-i18n="hero_downloads_pending">Downloads synced via GitHub Releases</span>
           </div>
         </div>
@@ -460,7 +460,7 @@
             <p data-i18n="dl_android_desc">Compatible with Android 7.0 – 16 (API 24–36). Enable "Install unknown apps" for your browser or file manager.</p>
             <div class="dl-meta">
               <span>Kotlin + Compose</span>
-              <span>minSdk 24 · targetSdk 36</span>
+              <span id="dl-android-size">minSdk 24 · targetSdk 36</span>
             </div>
             <a id="dl-android-btn" href="https://github.com/S-mazo/PocketDeck/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-primary" data-i18n="dl_android_btn">Download APK</a>
           </article>
@@ -471,7 +471,7 @@
             <p data-i18n="dl_win_desc">Per-user Inno Setup installer or standalone portable executable for x64 Windows 10. Optional auto-start at login.</p>
             <div class="dl-meta">
               <span>Rust · x64</span>
-              <span>~2.8 MB portable</span>
+              <span id="dl-win-size">~2.8 MB portable</span>
             </div>
             <div class="dl-actions">
               <a id="dl-win-btn" href="https://github.com/S-mazo/PocketDeck/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" data-i18n="dl_win_btn">Download Installer (.exe)</a>
@@ -547,6 +547,6 @@
     </svg>
   </a>
 
-  <script src="app.js?v=1.8.5" defer></script>
+  <script src="app.js?v=1.8.6" defer></script>
 </body>
 </html>

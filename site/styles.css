@@ -115,6 +115,7 @@ html[data-theme="paper"] {
 
 /* Base Reset */
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { scroll-behavior: smooth; color-scheme: dark light; }
 body {
   margin: 0;

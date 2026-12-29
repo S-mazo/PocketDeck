@@ -207,8 +207,14 @@
   let syncedTag = null;
 
   function extractVersion(filename, fallback) {
-    const m = String(filename || '').match(/v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/i);
+    const m = String(filename || '').match(/(?:^|[-_.v])(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/i);
     return m ? `v${m[1]}` : fallback;
+  }
+
+  function formatMB(bytes) {
+    const n = Number(bytes);
+    if (!Number.isFinite(n) || n <= 0) return null;
+    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
   }
 
   const t = key => (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
@@ -343,29 +349,60 @@
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 5000);
-      const res = await fetch(RELEASES_API, { signal: ctrl.signal });
+      const res = await fetch(RELEASES_API, {
+        cache: 'no-store',
+        headers: { Accept: 'application/vnd.github+json' },
+        signal: ctrl.signal
+      });
       clearTimeout(timer);
       if (!res.ok) return;
-      const releases = await res.json();
-      if (!Array.isArray(releases) || releases.length === 0) return;
+      const rawReleases = await res.json();
+      if (!Array.isArray(rawReleases) || rawReleases.length === 0) return;
+
+      const releases = rawReleases.filter(r => r && !r.draft);
+      if (releases.length === 0) return;
+
+      const orderedReleases = [
+        ...releases.filter(r => !r.prerelease),
+        ...releases.filter(r => r.prerelease)
+      ];
 
       let totalDownloads = 0;
-      let latestApk = null;
-      let latestWinSetup = null;
-      let latestWinPortable = null;
-      let latestTag = releases[0].tag_name;
-
       for (const rel of releases) {
         if (!Array.isArray(rel.assets)) continue;
         for (const asset of rel.assets) {
           totalDownloads += Number(asset.download_count || 0);
-          if (!latestApk && /\.apk$/i.test(asset.name)) {
-            latestApk = { url: asset.browser_download_url, version: extractVersion(asset.name, rel.tag_name) };
+        }
+      }
+
+      let latestApk = null;
+      let latestWinSetup = null;
+      let latestWinPortable = null;
+      const latestTag = orderedReleases[0].tag_name;
+
+      for (const rel of orderedReleases) {
+        if (!Array.isArray(rel.assets)) continue;
+        for (const asset of rel.assets) {
+          const name = String(asset.name || '');
+          if (!latestApk && /\.apk$/i.test(name)) {
+            latestApk = {
+              url: asset.browser_download_url,
+              version: extractVersion(name, rel.tag_name),
+              size: formatMB(asset.size)
+            };
           }
-          if (!latestWinSetup && /setup.*\.exe$/i.test(asset.name)) {
-            latestWinSetup = { url: asset.browser_download_url, version: extractVersion(asset.name, 'v1.7.1') };
-          } else if (!latestWinPortable && /\.exe$/i.test(asset.name) && !/setup/i.test(asset.name)) {
-            latestWinPortable = { url: asset.browser_download_url, version: extractVersion(asset.name, 'v1.7.1') };
+          if (!latestWinSetup && /(setup|installer).*\.(exe|msi)$/i.test(name)) {
+            latestWinSetup = {
+              url: asset.browser_download_url,
+              version: extractVersion(name, 'v1.7.1'),
+              size: formatMB(asset.size)
+            };
+          } else if (!latestWinPortable && /\.(exe|msi)$/i.test(name) && !/(setup|installer)/i.test(name)) {
+            latestWinPortable = {
+              url: asset.browser_download_url,
+              version: extractVersion(name, 'v1.7.1'),
+              size: formatMB(asset.size)
+            };
           }
         }
       }
@@ -373,12 +410,20 @@
       if (latestApk) {
         document.getElementById('dl-android-btn').href = latestApk.url;
         document.getElementById('dl-android-badge').textContent = `Android · ${latestApk.version}`;
+        const heroAndroid = document.getElementById('hero-android-ver');
+        if (heroAndroid) heroAndroid.textContent = `Android 7.0 – 16 (${latestApk.version})`;
+        const androidSize = document.getElementById('dl-android-size');
+        if (androidSize && latestApk.size) androidSize.textContent = `${latestApk.size} APK`;
       }
+
       const primaryWin = latestWinSetup || latestWinPortable;
       if (primaryWin) {
         document.getElementById('dl-win-btn').href = primaryWin.url;
         document.getElementById('dl-win-badge').textContent = `Windows 10 · ${primaryWin.version}`;
+        const heroWin = document.getElementById('hero-win-ver');
+        if (heroWin) heroWin.textContent = `Windows 10 Rust Agent (${primaryWin.version})`;
       }
+
       const portableBtn = document.getElementById('dl-win-portable-btn');
       if (portableBtn) {
         if (latestWinPortable) {
@@ -388,6 +433,15 @@
           portableBtn.hidden = true;
         }
       }
+
+      const winSize = document.getElementById('dl-win-size');
+      if (winSize) {
+        const parts = [];
+        if (latestWinSetup && latestWinSetup.size) parts.push(`${latestWinSetup.size} setup`);
+        if (latestWinPortable && latestWinPortable.size) parts.push(`${latestWinPortable.size} portable`);
+        if (parts.length > 0) winSize.textContent = parts.join(' · ');
+      }
+
       syncedDownloads = totalDownloads;
       syncedTag = latestTag;
       if (heroMeta && totalDownloads >= 0) {
